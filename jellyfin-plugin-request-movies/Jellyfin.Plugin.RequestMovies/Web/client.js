@@ -377,11 +377,19 @@
 
     function ensureEnhancedMenuNavigation() {
         if (document.querySelector('[data-rm-enhanced-nav]')) { return; }
-        var items = document.querySelectorAll('a, button, [role="menuitem"]');
+        var items = document.querySelectorAll('a, button, [role="menuitem"], [role="button"], .emby-button, [tabindex="0"]');
         for (var i = 0; i < items.length; i++) {
             var item = items[i];
             var text = (item.innerText || item.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
-            if (text.indexOf('jellyfin enhanced') < 0 || text.length > 60) { continue; }
+            if (text.indexOf('jellyfin enhanced') < 0 || text.length > 60 || !item.getClientRects().length) { continue; }
+
+            var hasExactLabel = text === 'jellyfin enhanced';
+            var descendants = item.querySelectorAll('*');
+            for (var descendantIndex = 0; !hasExactLabel && descendantIndex < descendants.length; descendantIndex++) {
+                var descendantText = (descendants[descendantIndex].textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                hasExactLabel = descendantText === 'jellyfin enhanced';
+            }
+            if (!hasExactLabel) { continue; }
 
             var link = item.cloneNode(true);
             for (var attributeIndex = link.attributes.length - 1; attributeIndex >= 0; attributeIndex--) {
@@ -958,7 +966,12 @@
 
     function start() {
         injectStyle();
-        new MutationObserver(tick).observe(document.body, { childList: true, subtree: true });
+        new MutationObserver(tick).observe(document.body, {
+            attributes: true,
+            attributeFilter: ['class', 'hidden', 'style', 'aria-expanded', 'aria-hidden'],
+            childList: true,
+            subtree: true
+        });
         window.addEventListener('hashchange', tick);
         document.addEventListener('viewshow', tick);
         tick();

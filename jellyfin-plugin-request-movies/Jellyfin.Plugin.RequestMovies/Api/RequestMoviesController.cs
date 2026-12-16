@@ -18,7 +18,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Jellyfin.Plugin.RequestMovies.Api;
 
 /// <summary>
-/// Endpoints du plugin. Toute autorisation est vérifiée ici, côté serveur : l'interface n'est jamais une source de confiance.
+/// Plugin endpoints. Authorization is enforced here on the server; the client is never a trusted source.
 /// </summary>
 [ApiController]
 [Route("RequestMovies")]
@@ -64,6 +64,9 @@ public class RequestMoviesController : ControllerBase
     private Guid? CurrentUserId()
         => Guid.TryParse(User.FindFirst("Jellyfin-UserId")?.Value, out var id) ? id : null;
 
+    private string CurrentUsername(Guid userId)
+        => _users.GetUserById(userId)?.Username ?? string.Empty;
+
     private static int Limit(int configured) => configured;
 
     private static bool TextOnlyMode => Plugin.Instance?.Configuration.TextOnlyMode == true;
@@ -100,7 +103,7 @@ public class RequestMoviesController : ControllerBase
         return true;
     }
 
-    // ------------------------------------------------------------------ utilisateur authentifié
+    // ------------------------------------------------------------------ authenticated user
 
     [HttpGet("Ping")]
     [Authorize]
@@ -121,7 +124,7 @@ public class RequestMoviesController : ControllerBase
         }
 
         _textRequestAvailability.Reconcile();
-        return Ok(_textRequests.GetAll(userId.Value));
+        return Ok(_textRequests.GetAll(userId.Value, CurrentUsername(userId.Value)));
     }
 
     [HttpPost("TextRequests")]
@@ -141,9 +144,24 @@ public class RequestMoviesController : ControllerBase
             return BadRequest(new { message = "The title must be 1 to 120 characters and notes must be 500 characters or fewer." });
         }
 
-        if ((body.ImdbUrl?.Length ?? 0) > 300 || !TryParseImdbId(body.ImdbUrl, out var imdbId))
+        var category = (body.Category ?? string.Empty).Trim().ToLowerInvariant();
+        if (!TextRequestCategories.IsValid(category))
         {
-            return BadRequest(new { message = "Enter a valid IMDb title link or title ID, such as tt0133093." });
+            return BadRequest(new { message = "Choose Movie, TV Series, Book, or Audiobook." });
+        }
+
+        string? imdbId = null;
+        if (!string.IsNullOrWhiteSpace(body.ImdbUrl))
+        {
+            if (!TextRequestCategories.SupportsImdb(category))
+            {
+                return BadRequest(new { message = "IMDb links are only supported for movies and TV series." });
+            }
+
+            if (body.ImdbUrl.Length > 300 || !TryParseImdbId(body.ImdbUrl, out imdbId))
+            {
+                return BadRequest(new { message = "Enter a valid IMDb title link or title ID, such as tt0133093." });
+            }
         }
 
         if (!_limiter.TryAcquire($"text-request:{userId}", 5, TimeSpan.FromMinutes(1)))
@@ -151,8 +169,17 @@ public class RequestMoviesController : ControllerBase
             return StatusCode(StatusCodes.Status429TooManyRequests, new { message = "Too many requests. Please wait a moment." });
         }
 
-        var username = _users.GetUserById(userId.Value)?.Username ?? "Jellyfin";
-        return Ok(_textRequests.Add(title, notes, username, imdbId));
+        var username = CurrentUsername(userId.Value);
+        var result = _textRequests.Submit(title, notes, username, userId.Value, category, imdbId);
+        return result.Status switch
+        {
+            TextRequestOperationStatus.Created => Ok(new { status = "created", request = result.Request }),
+            TextRequestOperationStatus.VoteAdded => Ok(new { status = "voteAdded", request = result.Request }),
+            TextRequestOperationStatus.AlreadyVoted => Ok(new { status = "alreadyVoted", request = result.Request }),
+            TextRequestOperationStatus.OwnRequest => Conflict(new { message = "You created this request and cannot vote for it." }),
+            TextRequestOperationStatus.AlreadyCompleted => Conflict(new { message = "This request has already been completed." }),
+            _ => throw new InvalidOperationException("Unexpected text request submission result.")
+        };
     }
 
     [HttpPost("TextRequests/{id:guid}/Vote")]
@@ -170,8 +197,15 @@ public class RequestMoviesController : ControllerBase
             return StatusCode(StatusCodes.Status429TooManyRequests, new { message = "Too many votes. Please wait a moment." });
         }
 
-        var request = _textRequests.ToggleVote(id, userId.Value);
-        return request is null ? NotFound() : Ok(request);
+        var result = _textRequests.ToggleVote(id, userId.Value, CurrentUsername(userId.Value));
+        return result.Status switch
+        {
+            TextRequestOperationStatus.NotFound => NotFound(),
+            TextRequestOperationStatus.OwnRequest => Conflict(new { message = "You cannot vote for a request you created." }),
+            TextRequestOperationStatus.AlreadyCompleted => Conflict(new { message = "This request has already been completed." }),
+            TextRequestOperationStatus.VoteAdded or TextRequestOperationStatus.VoteRemoved => Ok(result.Request),
+            _ => throw new InvalidOperationException("Unexpected text request vote result.")
+        };
     }
 
     [HttpDelete("TextRequests/{id:guid}")]
@@ -188,7 +222,7 @@ public class RequestMoviesController : ControllerBase
         return _textRequests.MarkDone(id) ? Ok(new { ok = true }) : NotFound();
     }
 
-    /// <summary>Résultats « disponible à la demande » (absents de la bibliothèque).</summary>
+    /// <summary>Results available through Seerr but missing from the library.</summary>
     [HttpGet("Search")]
     [Authorize]
     public async Task<ActionResult> Search([FromQuery] string query, [FromQuery] int page = 1, CancellationToken ct = default)
@@ -242,7 +276,7 @@ public class RequestMoviesController : ControllerBase
         return Ok(await _imdbSeriesCatalog.SearchAsync(q, ct).ConfigureAwait(false));
     }
 
-    /// <summary>Statut d'un film ou d'une série sur sa fiche, par qualité et par saison.</summary>
+    /// <summary>Movie or TV series status for its detail page, by quality and season.</summary>
     [HttpGet("State")]
     [Authorize]
     public async Task<ActionResult> State([FromQuery] string mediaType, [FromQuery] int tmdbId, CancellationToken ct = default)
@@ -319,9 +353,9 @@ public class RequestMoviesController : ControllerBase
         return StatusCode(result.HttpStatus, result);
     }
 
-    // ------------------------------------------------------------------ ressources publiques (sans clé ni donnée utilisateur)
+    // ------------------------------------------------------------------ public resources (no key or user data)
 
-    /// <summary>Script client injecté dans Jellyfin Web. Ne contient aucun secret.</summary>
+    /// <summary>Client script injected into Jellyfin Web. It contains no secrets.</summary>
     [HttpGet("client.js")]
     [AllowAnonymous]
     [Produces("text/javascript")]
@@ -339,7 +373,7 @@ public class RequestMoviesController : ControllerBase
         return Content(reader.ReadToEnd(), "text/javascript", Encoding.UTF8);
     }
 
-    /// <summary>Proxy d'affiches TMDB : le navigateur n'a jamais besoin d'atteindre un autre site.</summary>
+    /// <summary>TMDB poster proxy; the browser never needs to contact another site.</summary>
     [HttpGet("Poster")]
     [AllowAnonymous]
     public async Task<ActionResult> Poster([FromQuery] string path, CancellationToken ct = default)
@@ -385,7 +419,7 @@ public class RequestMoviesController : ControllerBase
         }
     }
 
-    /// <summary>Webhook Seerr (facultatif) : accélère la détection ; la vérification périodique reste le filet de sécurité.</summary>
+    /// <summary>Optional Seerr webhook that speeds up detection; periodic checks remain the fallback.</summary>
     [HttpPost("Webhook")]
     [AllowAnonymous]
     public ActionResult Webhook([FromQuery] string secret)

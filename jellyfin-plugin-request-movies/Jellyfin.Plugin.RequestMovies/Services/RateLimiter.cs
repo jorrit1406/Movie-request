@@ -4,7 +4,7 @@ using System.Collections.Generic;
 
 namespace Jellyfin.Plugin.RequestMovies.Services;
 
-/// <summary>Limiteur à fenêtre glissante, en mémoire, pour freiner les requêtes abusives.</summary>
+/// <summary>In-memory sliding-window limiter for restricting excessive requests.</summary>
 public sealed class RateLimiter
 {
     private readonly ConcurrentDictionary<string, Queue<DateTime>> _hits = new();
@@ -15,7 +15,7 @@ public sealed class RateLimiter
     {
         if (max <= 0)
         {
-            return true; // 0 = illimité
+            return true; // 0 = unlimited
         }
 
         var queue = _hits.GetOrAdd(key, _ => new Queue<DateTime>());

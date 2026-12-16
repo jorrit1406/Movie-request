@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+- Automatically load the Jellyfin Web client script without requiring a manual `index.html` edit.
+- Add Movie, TV Series, Book, and Audiobook categories to the shared request list.
+- Turn duplicate submissions into a single vote on the existing request and prevent requesters from voting for their own items.
+- Keep all plugin metadata and user-facing messages in English.
+
 ## 1.2.7
 - Offer a shared-list request when Seerr has no search result.
 - Search the official IMDb dataset for TV series alongside Seerr results.
@@ -26,13 +32,13 @@
 - Translate the plugin settings, request-list UI, scheduled task, and user-facing messages to English.
 
 ## 1.2.0
-- Ajout du mode liste textuelle partagée, sans appels à Seerr ou TMDB.
-- Ajout d’un onglet latéral Jellyfin pour consulter et alimenter la liste ; suppression réservée aux administrateurs.
-- Désactivation des fonctions Seerr et TMDB lorsque le mode texte est activé.
+- Add a shared text request list without Seerr or TMDB calls.
+- Add a Jellyfin side-menu entry for viewing and adding requests; only administrators can remove them.
+- Disable Seerr and TMDB features when text-only mode is enabled.
 
-## 12.0.0.1 — version initiale (non testée)
-- Plugin serveur : API (recherche, statut, demande, signalement), client Seerr, mapping utilisateurs Jellyfin ↔ Seerr.
-- Statuts calculés côté serveur ; « Disponible » uniquement après présence dans la bibliothèque Jellyfin.
-- Disponibilité réelle : tâche planifiée + webhook Seerr, rafraîchissement global regroupé, espacé et borné.
-- Script client (recherche + fiche), page de configuration, chargeur web, tests unitaires de la logique pure.
-- Retiré par rapport au cahier des charges initial : quotas de stockage et de demandes dans le plugin (délégués à Seerr).
+## 12.0.0.1 — Initial release (not tested)
+- Server plugin API for search, status, requests, and reports; Seerr client and Jellyfin user mapping.
+- Status is calculated on the server; media is only marked available after it appears in the library.
+- Availability synchronization uses a scheduled task, an optional Seerr webhook, and controlled library refreshes.
+- Includes a client script, configuration page, web loader, and unit tests for pure logic.
+- Storage and request quotas are managed by Seerr rather than by the plugin.

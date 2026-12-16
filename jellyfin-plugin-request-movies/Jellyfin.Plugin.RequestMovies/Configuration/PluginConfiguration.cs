@@ -2,10 +2,10 @@ using MediaBrowser.Model.Plugins;
 
 namespace Jellyfin.Plugin.RequestMovies.Configuration;
 
-/// <summary>Configuration persistée du plugin. Seul un administrateur peut la lire ou l'écrire.</summary>
+/// <summary>Persisted plugin configuration. Only an administrator can read or write it.</summary>
 public class PluginConfiguration : BasePluginConfiguration
 {
-    /// <summary>Utiliser uniquement une liste de demandes textuelles, sans appeler Seerr ni TMDB.</summary>
+    /// <summary>Use only the text request list without calling Seerr or TMDB.</summary>
     public bool TextOnlyMode { get; set; }
 
     // --- Seerr ---
@@ -13,17 +13,17 @@ public class PluginConfiguration : BasePluginConfiguration
 
     public string SeerrApiKey { get; set; } = string.Empty;
 
-    /// <summary>Importer automatiquement un utilisateur Jellyfin absent de Seerr au moment de sa première demande.</summary>
+    /// <summary>Automatically import a Jellyfin user into Seerr when they make their first request.</summary>
     public bool AutoImportUsers { get; set; } = true;
 
     // --- Permissions ---
-    /// <summary>Suspension globale des nouvelles demandes.</summary>
+    /// <summary>Globally suspend new requests.</summary>
     public bool RequestsSuspended { get; set; }
 
-    /// <summary>Identifiants Jellyfin (sans tirets) des utilisateurs dont les demandes sont désactivées.</summary>
+    /// <summary>Jellyfin user IDs without hyphens for users whose requests are disabled.</summary>
     public string[] DisabledUserIds { get; set; } = [];
 
-    // --- Qualités (le profil et le serveur sont configurés dans Seerr ; 0 = valeur par défaut de Seerr) ---
+    // --- Quality options (the profile and server are configured in Seerr; 0 uses Seerr's default) ---
     public string Label1080 { get; set; } = "1080p";
 
     public bool Enable4K { get; set; } = true;
@@ -47,7 +47,7 @@ public class PluginConfiguration : BasePluginConfiguration
 
     public int RequestsPerMinute { get; set; } = 10;
 
-    // --- Disponibilité réelle et rafraîchissement de la bibliothèque ---
+    // --- Availability and library refresh ---
     public int SyncIntervalMinutes { get; set; } = 15;
 
     public int MinRefreshIntervalMinutes { get; set; } = 10;
@@ -56,6 +56,6 @@ public class PluginConfiguration : BasePluginConfiguration
 
     public int MaxWaitHours { get; set; } = 6;
 
-    /// <summary>Secret du webhook Seerr (généré depuis la page de configuration).</summary>
+    /// <summary>Seerr webhook secret generated from the configuration page.</summary>
     public string WebhookSecret { get; set; } = string.Empty;
 }

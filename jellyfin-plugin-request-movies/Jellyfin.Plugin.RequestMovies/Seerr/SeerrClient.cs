@@ -8,13 +8,13 @@ using System.Threading.Tasks;
 
 namespace Jellyfin.Plugin.RequestMovies.Seerr;
 
-/// <summary>Réponse brute de Seerr : le code HTTP compte (201, 202, 403, 409...).</summary>
+/// <summary>Raw Seerr response; the HTTP status code is significant (201, 202, 403, 409, and others).</summary>
 public sealed record SeerrResponse(int StatusCode, string Body)
 {
     public bool IsSuccess => StatusCode is >= 200 and < 300;
 }
 
-/// <summary>Seerr injoignable ou mal configuré.</summary>
+/// <summary>Seerr is unreachable or misconfigured.</summary>
 public sealed class SeerrUnavailableException : Exception
 {
     public SeerrUnavailableException(string message, Exception? inner = null)
@@ -24,8 +24,8 @@ public sealed class SeerrUnavailableException : Exception
 }
 
 /// <summary>
-/// Client de l'API Seerr. Toutes les requêtes passent par le serveur : la clé API n'est jamais exposée.
-/// Renvoie le code HTTP et le corps bruts ; les erreurs réseau deviennent des SeerrUnavailableException.
+/// Seerr API client. All requests go through the server, so the API key is never exposed.
+/// Returns the raw HTTP status and body; network errors become SeerrUnavailableException instances.
 /// </summary>
 public class SeerrClient
 {
@@ -90,7 +90,7 @@ public class SeerrClient
                 throw;
             }
 
-            // Le message ne contient jamais la clé API (elle est dans un en-tête, pas dans l'URL).
+            // The message never includes the API key; it is sent in a header, not in the URL.
             throw new SeerrUnavailableException("Seerr is temporarily unavailable.", ex);
         }
     }
@@ -116,7 +116,7 @@ public class SeerrClient
     public Task<SeerrResponse> GetRequestsAsync(string filter, int take, CancellationToken ct)
         => SendAsync(HttpMethod.Get, $"request?take={take}&skip=0&filter={Uri.EscapeDataString(filter)}&sort=modified", null, ct);
 
-    /// <summary>Crée une demande au nom d'un utilisateur Seerr (champ userId).</summary>
+    /// <summary>Creates a request on behalf of a Seerr user using the userId field.</summary>
     public Task<SeerrResponse> CreateRequestAsync(
         string mediaType,
         int tmdbId,
@@ -152,7 +152,7 @@ public class SeerrClient
         return SendAsync(HttpMethod.Post, "request", body, ct);
     }
 
-    /// <summary>Crée une Issue ; seerrMediaId est l'identifiant interne Seerr (pas l'ID TMDB).</summary>
+    /// <summary>Creates an issue; seerrMediaId is Seerr's internal ID, not a TMDB ID.</summary>
     public Task<SeerrResponse> CreateIssueAsync(
         int issueType, string message, int seerrMediaId, int? season, int? episode, CancellationToken ct)
     {

@@ -108,7 +108,7 @@ public sealed class RequestBody
 
     [JsonPropertyName("tmdbId")] public int TmdbId { get; set; }
 
-    /// <summary>Identifiant de qualité ("hd" ou "4k").</summary>
+    /// <summary>Quality identifier ("hd" or "4k").</summary>
     [JsonPropertyName("quality")] public string Quality { get; set; } = "hd";
 
     [JsonPropertyName("seasons")] public List<int>? Seasons { get; set; }
@@ -153,6 +153,8 @@ public sealed class TextRequestDto
 
     [JsonPropertyName("title")] public string Title { get; set; } = string.Empty;
 
+    [JsonPropertyName("category")] public string Category { get; set; } = TextRequestCategories.Movie;
+
     [JsonPropertyName("notes")] public string Notes { get; set; } = string.Empty;
 
     [JsonPropertyName("requestedBy")] public string RequestedBy { get; set; } = string.Empty;
@@ -163,14 +165,35 @@ public sealed class TextRequestDto
 
     [JsonPropertyName("hasVoted")] public bool HasVoted { get; set; }
 
+    [JsonPropertyName("canVote")] public bool CanVote { get; set; }
+
     [JsonPropertyName("isDone")] public bool IsDone { get; set; }
 
     [JsonPropertyName("imdbId")] public string? ImdbId { get; set; }
 }
 
+public static class TextRequestCategories
+{
+    public const string Movie = "movie";
+
+    public const string Series = "series";
+
+    public const string Book = "book";
+
+    public const string Audiobook = "audiobook";
+
+    public static bool IsValid(string? category)
+        => category?.Trim().ToLowerInvariant() is Movie or Series or Book or Audiobook;
+
+    public static bool SupportsImdb(string category)
+        => category is Movie or Series;
+}
+
 public sealed class CreateTextRequestBody
 {
     [JsonPropertyName("title")] public string Title { get; set; } = string.Empty;
+
+    [JsonPropertyName("category")] public string Category { get; set; } = TextRequestCategories.Movie;
 
     [JsonPropertyName("notes")] public string? Notes { get; set; }
 

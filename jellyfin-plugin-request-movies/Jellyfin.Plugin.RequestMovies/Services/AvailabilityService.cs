@@ -14,9 +14,9 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.RequestMovies.Services;
 
 /// <summary>
-/// Disponibilité réelle : détecte les médias que Seerr dit disponibles mais que Jellyfin n'indexe pas encore,
-/// puis déclenche un rafraîchissement contrôlé (regroupé, espacé, borné en tentatives et en durée).
-/// Idempotent : webhook et vérification périodique convergent vers le même traitement centralisé.
+/// Detects media that Seerr reports as available but Jellyfin has not indexed yet,
+/// then starts a controlled refresh with batching, spacing, and bounded attempts and duration.
+/// Webhooks and periodic checks converge on the same idempotent processing.
 /// </summary>
 public sealed class AvailabilityService : IDisposable
 {
@@ -38,7 +38,7 @@ public sealed class AvailabilityService : IDisposable
 
     private static PluginConfiguration Cfg => Plugin.Instance?.Configuration ?? new PluginConfiguration();
 
-    /// <summary>Signale qu'un événement (webhook) a eu lieu : planifie une vérification après un court délai (regroupement).</summary>
+    /// <summary>Schedules a check shortly after a webhook event, allowing nearby events to be batched.</summary>
     public void Nudge()
     {
         lock (_timerLock)
@@ -80,7 +80,7 @@ public sealed class AvailabilityService : IDisposable
             .ToList();
     }
 
-    /// <summary>Vérifie les demandes terminées côté Seerr et rafraîchit la bibliothèque si nécessaire.</summary>
+    /// <summary>Checks completed Seerr requests and refreshes the library when needed.</summary>
     public async Task<string> ReconcileAsync(bool force, CancellationToken ct)
     {
         if (!_seerr.IsConfigured)
@@ -137,7 +137,7 @@ public sealed class AvailabilityService : IDisposable
                 }
             }
 
-            // Les éléments désormais indexés (ou plus candidats) sortent du suivi.
+            // Remove items from tracking once indexed or no longer candidates.
             foreach (var key in _pending.Keys.Where(k => !candidates.Contains(k)).ToList())
             {
                 _pending.TryRemove(key, out _);
@@ -182,7 +182,7 @@ public sealed class AvailabilityService : IDisposable
                 }
             }
 
-            // Un seul rafraîchissement global pour tous les médias concernés.
+            // Use one global refresh for all affected media.
             var started = await _library.RefreshAsync(ct).ConfigureAwait(false);
             return started
                 ? $"Library refresh started for {eligible.Count} item(s)."

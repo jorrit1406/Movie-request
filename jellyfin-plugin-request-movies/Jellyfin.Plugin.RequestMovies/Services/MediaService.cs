@@ -16,8 +16,8 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.RequestMovies.Services;
 
 /// <summary>
-/// Cœur métier côté serveur : permissions, recherche à la demande, statuts, doublons, demandes et signalements.
-/// Les quotas et l'approbation restent gérés par Seerr.
+/// Server-side business logic for permissions, search, statuses, duplicates, requests, and reports.
+/// Seerr continues to manage quotas and approvals.
 /// </summary>
 public sealed class MediaService
 {
@@ -100,11 +100,11 @@ public sealed class MediaService
         return list;
     }
 
-    // ---------------------------------------------------------------- détails Seerr
+    // ---------------------------------------------------------------- Seerr details
 
     private async Task<string?> GetDetailsJsonAsync(string mediaType, int tmdbId, CancellationToken ct)
     {
-        _ = ct; // la requête mutualisée ne doit pas dépendre de l'annulation d'un seul appelant
+        _ = ct; // A shared request must not depend on cancellation by a single caller.
         return await _details.GetOrAddAsync(
             $"{mediaType}:{tmdbId}",
             TimeSpan.FromSeconds(Math.Max(1, Cfg.StatusCacheSeconds)),
@@ -154,7 +154,7 @@ public sealed class MediaService
         return result;
     }
 
-    // ---------------------------------------------------------------- statut d'un média
+    // ---------------------------------------------------------------- media status
 
     public async Task<MediaStateResponse> GetStateAsync(Guid? userId, string mediaType, int tmdbId, CancellationToken ct)
     {
@@ -235,7 +235,7 @@ public sealed class MediaService
                         seasonStatus.TryGetValue(n, out var seerrSeason);
                         int? seerrSeasonN = seasonStatus.ContainsKey(n) ? seerrSeason : null;
 
-                        // 4K : on ne connaît pas la résolution par épisode ; on s'appuie sur Seerr pour ce niveau.
+                        // Jellyfin does not expose per-episode 4K resolution, so use Seerr for this level.
                         var jellyfinEpisodes = q.Is4K && seerrSeasonN is not (4 or 5) ? 0 : jf;
                         var ss = MediaStateResolver.ResolveSeason(jellyfinEpisodes, epCount, seerrSeasonN);
                         seasonStates.Add(ss);
@@ -273,7 +273,7 @@ public sealed class MediaService
         return response;
     }
 
-    // ---------------------------------------------------------------- recherche « à la demande »
+    // ---------------------------------------------------------------- on-demand search
 
     public async Task<SearchResponse> SearchAsync(Guid? userId, string query, int page, CancellationToken ct)
     {
@@ -311,7 +311,7 @@ public sealed class MediaService
         }
         catch (SeerrUnavailableException ex)
         {
-            _logger.LogWarning("RequestMovies : recherche Seerr indisponible ({Message}).", ex.Message);
+            _logger.LogWarning("RequestMovies: Seerr search is unavailable ({Message}).", ex.Message);
             response.SeerrAvailable = false;
             return response;
         }
@@ -351,7 +351,7 @@ public sealed class MediaService
                 {
                     if (seerrStatus == 5)
                     {
-                        continue; // entièrement disponible : visible dans la bibliothèque
+                        continue; // Fully available items are already visible in the library.
                     }
 
                     state = MediaState.Partial;
@@ -388,7 +388,7 @@ public sealed class MediaService
         return response;
     }
 
-    // ---------------------------------------------------------------- demande
+    // ---------------------------------------------------------------- request
 
     public async Task<ActionOutcome> RequestAsync(Guid userId, RequestBody body, CancellationToken ct)
     {

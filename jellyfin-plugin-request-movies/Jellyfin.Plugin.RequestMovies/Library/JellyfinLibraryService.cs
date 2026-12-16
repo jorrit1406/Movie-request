@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.RequestMovies.Library;
 
-/// <summary>Accès à la bibliothèque Jellyfin : présence réelle d'un média, qualité, épisodes, rafraîchissement.</summary>
+/// <summary>Jellyfin library access for media availability, quality, episodes, and refreshes.</summary>
 public sealed class JellyfinLibraryService
 {
     private readonly ILibraryManager _library;
@@ -28,7 +28,7 @@ public sealed class JellyfinLibraryService
 
     public bool RefreshRunning => Volatile.Read(ref _refreshRunning) == 1;
 
-    /// <summary>Films ou séries de la bibliothèque portant cet ID TMDB (visibles par l'utilisateur, ou tous si null).</summary>
+    /// <summary>Finds library movies or series with this TMDB ID, visible to the user or all items when null.</summary>
     public IReadOnlyList<BaseItem> FindByTmdb(Guid? userId, string mediaType, int tmdbId)
     {
         var user = userId is { } id ? _users.GetUserById(id) : null;
@@ -67,7 +67,7 @@ public sealed class JellyfinLibraryService
     public static bool Has4K(IEnumerable<BaseItem> items)
         => items.Any(i => i.Height >= 2000 || i.Width >= 3500);
 
-    /// <summary>Nombre d'épisodes réellement présents dans Jellyfin, par numéro de saison.</summary>
+    /// <summary>Counts episodes actually present in Jellyfin, by season number.</summary>
     public IReadOnlyDictionary<int, int> GetEpisodeCounts(Guid? userId, Guid seriesId)
     {
         var user = userId is { } id ? _users.GetUserById(id) : null;
@@ -85,8 +85,8 @@ public sealed class JellyfinLibraryService
     }
 
     /// <summary>
-    /// Lance un rafraîchissement global de la bibliothèque, sans chevauchement.
-    /// Le rafraîchissement ciblé par chemin nécessitera la connaissance du chemin final (Spike 2).
+    /// Starts a global library refresh without overlapping another refresh.
+    /// A path-specific refresh requires knowing the final path (Spike 2).
     /// </summary>
     public async Task<bool> RefreshAsync(CancellationToken ct)
     {
@@ -97,7 +97,7 @@ public sealed class JellyfinLibraryService
 
         try
         {
-            _logger.LogInformation("RequestMovies : rafraîchissement de la bibliothèque demandé.");
+            _logger.LogInformation("RequestMovies: library refresh requested.");
             await _library.ValidateMediaLibrary(new Progress<double>(), ct).ConfigureAwait(false);
             return true;
         }

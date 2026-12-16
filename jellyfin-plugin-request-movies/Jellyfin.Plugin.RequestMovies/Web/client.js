@@ -1,6 +1,4 @@
-/* Request Movies — script client léger (aucun secret, aucune logique métier).
- * Affiche ce que le serveur fournit et transmet les actions de l’utilisateur.
- * Deux zones : résultats « Disponible à la demande » (page de recherche) et panneau de statut (fiche). */
+/* Request Movies client script. It renders server data and sends user actions. */
 (function () {
     'use strict';
 
@@ -9,6 +7,12 @@
 
     var BASE = 'RequestMovies';
     var textPage = null;
+    var REQUEST_CATEGORIES = [
+        ['movie', 'Movie'],
+        ['series', 'TV Series'],
+        ['book', 'Book'],
+        ['audiobook', 'Audiobook']
+    ];
     var REPORT_CATEGORIES = [
         ['playback', 'Playback error'],
         ['nosound', 'No sound'],
@@ -22,7 +26,7 @@
         ['other', 'Other']
     ];
 
-    // ------------------------------------------------------------------ utilitaires
+    // ------------------------------------------------------------------ helpers
 
     function call(method, path, params, body) {
         var opts = { type: method, url: ApiClient.getUrl(BASE + '/' + path, params || undefined), dataType: 'json' };
@@ -36,8 +40,8 @@
     function errorMessage(e) {
         if (e && typeof e.json === 'function') {
             return e.json().then(function (j) {
-                return (j && (j.message || j.Message)) || 'Une erreur est survenue.';
-            }, function () { return 'Une erreur est survenue.'; });
+                return (j && (j.message || j.Message)) || 'An error occurred.';
+            }, function () { return 'An error occurred.'; });
         }
         return Promise.resolve('An error occurred.');
     }
@@ -76,21 +80,22 @@
             '.rm-badge.available{background:#2e7d32;color:#fff}.rm-badge.failed,.rm-badge.declined{background:#b71c1c;color:#fff}',
             '.rm-badge.importPending,.rm-badge.partial{background:#ef6c00;color:#fff}',
             '.rm-actions{display:flex;flex-wrap:wrap;gap:.5em;align-items:center;margin-top:.3em}',
-            '.rm-btn{cursor:pointer;border:0;border-radius:.3em;padding:.5em .9em;font:inherit;background:#00a4dc;color:#fff}',
+            '.rm-btn{cursor:pointer;border:0;border-radius:.3em;padding:.5em .9em;min-height:44px;font:inherit;background:#00a4dc;color:#fff}',
             '.rm-btn.secondary{background:rgba(127,127,127,.35);color:inherit}',
             '.rm-btn[disabled]{opacity:.5;cursor:default}',
             '.rm-select,.rm-input{font:inherit;padding:.4em;border-radius:.3em;max-width:100%}',
+            '.rm-category-field{display:flex;flex-direction:column;gap:.25em}',
             '.rm-panel{margin:1em 3.3%;padding:.8em 1em;border-radius:.5em;background:rgba(127,127,127,.15)}',
             '.rm-seasons{display:flex;flex-direction:column;gap:.3em;margin:.5em 0}',
             '.rm-note{opacity:.8;font-size:.9em}.rm-msg{margin-top:.4em}.rm-msg.err{color:#ef5350}',
             '.rm-form{display:flex;flex-direction:column;gap:.5em;margin-top:.6em;max-width:28em}',
-            '.rm-text-page{position:fixed;inset:0;z-index:10000;overflow:auto;background:var(--theme-body-bg,#101010);padding:2em;box-sizing:border-box}',
+            '.rm-text-page{position:fixed;top:0;right:0;bottom:0;left:0;z-index:10000;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--theme-body-bg,#101010);padding:2em;box-sizing:border-box;padding-top:calc(2em + env(safe-area-inset-top,0px));padding-right:calc(2em + env(safe-area-inset-right,0px));padding-bottom:calc(2em + env(safe-area-inset-bottom,0px));padding-left:calc(2em + env(safe-area-inset-left,0px))}',
             '.rm-text-page-inner{max-width:52em;margin:0 auto}',
-            '.rm-text-header{display:flex;justify-content:space-between;align-items:center;gap:1em}',
+            '.rm-text-header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1em}',
             '.rm-text-entry{padding:1em;margin:.75em 0;border-radius:.5em;background:rgba(127,127,127,.15)}',
-            '.rm-text-entry-title{font-size:1.15em;font-weight:600}',
+            '.rm-text-entry-title{display:flex;align-items:center;flex-wrap:wrap;gap:.5em;font-size:1.15em;font-weight:600}',
             '.rm-text-entry-meta{opacity:.7;font-size:.9em;margin-top:.5em}',
-            '.rm-text-entry-actions{display:flex;align-items:center;gap:.6em;margin-top:.6em}',
+            '.rm-text-entry-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.6em;margin-top:.6em}',
             '.rm-text-vote-count{min-width:5em}',
             '.rm-text-form{max-width:none;padding:1em 0}',
             '.rm-text-imdb{color:inherit}',
@@ -107,6 +112,38 @@
             if (!predicate || predicate(q)) { select.appendChild(el('option', { value: q.id, text: q.label })); }
         });
         return select;
+    }
+
+    function categorySelect(selectedCategory) {
+        var select = el('select', { class: 'rm-select', 'aria-label': 'Category' });
+        REQUEST_CATEGORIES.forEach(function (category) {
+            select.appendChild(el('option', { value: category[0], text: category[1] }));
+        });
+        select.value = selectedCategory || 'movie';
+        return select;
+    }
+
+    function appendCategory(form, category) {
+        var field = el('label', { class: 'rm-category-field' });
+        field.appendChild(el('span', { text: 'Category' }));
+        field.appendChild(category);
+        form.appendChild(field);
+    }
+
+    function categoryLabel(category) {
+        var match = REQUEST_CATEGORIES.find(function (item) { return item[0] === category; });
+        return match ? match[1] : 'Movie';
+    }
+
+    function updateImdbInput(category, input) {
+        function update() {
+            var supported = category.value === 'movie' || category.value === 'series';
+            input.hidden = !supported;
+            if (!supported) { input.value = ''; }
+        }
+
+        category.addEventListener('change', update);
+        update();
     }
 
     function setMsg(container, text, isError) {
@@ -133,12 +170,15 @@
 
         var form = el('form', { class: 'rm-form rm-text-form' });
         var title = el('input', { class: 'rm-input', type: 'text', maxlength: '120', required: 'required', placeholder: 'Title' });
+        var category = categorySelect('movie');
         var notes = el('textarea', { class: 'rm-input', rows: '3', maxlength: '500', placeholder: 'Notes (optional)' });
         var imdbUrl = el('input', { class: 'rm-input', type: 'text', maxlength: '300', placeholder: 'IMDb link or ID (optional)' });
+        updateImdbInput(category, imdbUrl);
         var submit = el('button', { class: 'rm-btn', type: 'submit', text: 'Add to list' });
         var list = el('div', { class: 'rm-text-list rm-active-list', 'aria-live': 'polite' });
         var doneList = el('div', { class: 'rm-text-list rm-done-list', 'aria-live': 'polite' });
         form.appendChild(title);
+        appendCategory(form, category);
         form.appendChild(notes);
         form.appendChild(imdbUrl);
         form.appendChild(submit);
@@ -146,7 +186,7 @@
             event.preventDefault();
             var value = title.value.trim();
             if (!value) { setMsg(form, 'Enter a title.', true); return; }
-            submitTextRequest(form, value, notes.value.trim(), imdbUrl.value.trim(), function () {
+            submitTextRequest(form, value, notes.value.trim(), imdbUrl.value.trim(), category.value, function () {
                 title.value = '';
                 notes.value = '';
                 imdbUrl.value = '';
@@ -157,7 +197,7 @@
         inner.appendChild(form);
         inner.appendChild(el('h2', { text: 'Requests' }));
         inner.appendChild(list);
-        inner.appendChild(el('h2', { text: 'Done' }));
+        inner.appendChild(el('h2', { text: 'Completed' }));
         inner.appendChild(doneList);
         textPage.appendChild(inner);
         document.body.appendChild(textPage);
@@ -178,10 +218,13 @@
 
         activeRequests.forEach(function (request) {
             var entry = el('article', { class: 'rm-text-entry' });
-            entry.appendChild(el('div', { class: 'rm-text-entry-title', text: request.title }));
+            entry.appendChild(el('div', { class: 'rm-text-entry-title' }, [
+                el('span', { text: request.title }),
+                el('span', { class: 'rm-badge', text: categoryLabel(request.category) })
+            ]));
             if (request.notes) { entry.appendChild(el('p', { text: request.notes })); }
             var date = new Date(request.createdAtUtc);
-            var metadata = request.requestedBy + ' · ' + (isNaN(date.getTime()) ? '' : date.toLocaleString());
+            var metadata = request.requestedBy + ' · ' + (isNaN(date.getTime()) ? '' : date.toLocaleString('en-GB'));
             var metadataElement = el('div', { class: 'rm-text-entry-meta', text: metadata });
             appendImdbLink(metadataElement, request.imdbId);
             entry.appendChild(metadataElement);
@@ -190,22 +233,26 @@
                 class: 'rm-text-vote-count',
                 text: request.voteCount + (request.voteCount === 1 ? ' vote' : ' votes')
             });
-            var vote = el('button', {
-                class: 'rm-btn' + (request.hasVoted ? ' secondary' : ''),
-                type: 'button',
-                text: request.hasVoted ? 'Remove my vote' : 'Vote',
-                'aria-pressed': request.hasVoted ? 'true' : 'false',
-                onclick: function () {
-                    vote.disabled = true;
-                    call('POST', 'TextRequests/' + encodeURIComponent(request.id) + '/Vote').then(function () {
-                        loadTextRequests(list, doneList);
-                    }, function (error) {
-                        errorMessage(error).then(function (message) { setMsg(entry, message, true); });
-                        vote.disabled = false;
-                    });
-                }
-            });
-            actions.appendChild(vote);
+            if (request.canVote) {
+                var vote = el('button', {
+                    class: 'rm-btn' + (request.hasVoted ? ' secondary' : ''),
+                    type: 'button',
+                    text: request.hasVoted ? 'Remove my vote' : 'Vote',
+                    'aria-pressed': request.hasVoted ? 'true' : 'false',
+                    onclick: function () {
+                        vote.disabled = true;
+                        call('POST', 'TextRequests/' + encodeURIComponent(request.id) + '/Vote').then(function () {
+                            loadTextRequests(list, doneList);
+                        }, function (error) {
+                            errorMessage(error).then(function (message) { setMsg(entry, message, true); });
+                            vote.disabled = false;
+                        });
+                    }
+                });
+                actions.appendChild(vote);
+            } else {
+                actions.appendChild(el('span', { class: 'rm-note', text: 'Your request' }));
+            }
             actions.appendChild(voteCount);
             if (isAdmin) {
                 actions.appendChild(el('button', {
@@ -237,10 +284,14 @@
 
         doneRequests.forEach(function (request) {
             var entry = el('article', { class: 'rm-text-entry' });
-            entry.appendChild(el('div', { class: 'rm-text-entry-title', text: request.title + ' · Done' }));
+            entry.appendChild(el('div', { class: 'rm-text-entry-title' }, [
+                el('span', { text: request.title }),
+                el('span', { class: 'rm-badge', text: categoryLabel(request.category) }),
+                el('span', { class: 'rm-note', text: 'Completed' })
+            ]));
             if (request.notes) { entry.appendChild(el('p', { text: request.notes })); }
             var date = new Date(request.createdAtUtc);
-            var metadata = request.requestedBy + ' · ' + (isNaN(date.getTime()) ? '' : date.toLocaleString());
+            var metadata = request.requestedBy + ' · ' + (isNaN(date.getTime()) ? '' : date.toLocaleString('en-GB'));
             var metadataElement = el('div', { class: 'rm-text-entry-meta', text: metadata });
             appendImdbLink(metadataElement, request.imdbId);
             entry.appendChild(metadataElement);
@@ -459,11 +510,13 @@
             ]);
             appendImdbLink(card, item.imdbId);
             var form = el('form', { class: 'rm-form' });
+            var category = categorySelect('series');
             var submit = el('button', { class: 'rm-btn', type: 'submit', text: 'Request series' });
+            appendCategory(form, category);
             form.appendChild(submit);
             form.addEventListener('submit', function (event) {
                 event.preventDefault();
-                submitTextRequest(form, item.title, '', item.imdbId);
+                submitTextRequest(form, item.title, '', item.imdbId, category.value);
             });
             card.appendChild(form);
             grid.appendChild(card);
@@ -474,11 +527,28 @@
         }
     }
 
-    function submitTextRequest(form, title, notes, imdbUrl, onSuccess) {
+    function submitTextRequest(form, title, notes, imdbUrl, category, onSuccess) {
         var submit = form.querySelector('[type="submit"]');
         submit.disabled = true;
-        call('POST', 'TextRequests', null, { title: title, notes: notes, imdbUrl: imdbUrl }).then(function () {
-            setMsg(form, 'Added to the shared request list.', false);
+        if (category !== 'movie' && category !== 'series') { imdbUrl = ''; }
+        call('POST', 'TextRequests', null, {
+            title: title,
+            category: category,
+            notes: notes,
+            imdbUrl: imdbUrl
+        }).then(function (result) {
+            var message;
+            if (result && result.status === 'created') {
+                message = 'Added to the request list.';
+            } else if (result && result.status === 'voteAdded') {
+                message = 'This request already exists. Your vote was added.';
+            } else if (result && result.status === 'alreadyVoted') {
+                message = 'You have already voted for this request.';
+            } else {
+                setMsg(form, 'The server returned an unexpected response.', true);
+                return;
+            }
+            setMsg(form, message, false);
             if (onSuccess) { onSuccess(); }
         }, function (error) {
             errorMessage(error).then(function (message) { setMsg(form, message, true); });
@@ -497,12 +567,15 @@
             class: 'rm-input', type: 'text', maxlength: '120', required: 'required',
             placeholder: 'Title', value: query
         });
+        var category = categorySelect('movie');
         var imdbUrl = el('input', {
             class: 'rm-input', type: 'text', maxlength: '300',
             placeholder: 'IMDb link or ID (optional)'
         });
+        updateImdbInput(category, imdbUrl);
         var submit = el('button', { class: 'rm-btn', type: 'submit', text: 'Request this title' });
         form.appendChild(title);
+        appendCategory(form, category);
         form.appendChild(imdbUrl);
         form.appendChild(submit);
         form.addEventListener('submit', function (event) {
@@ -512,7 +585,7 @@
                 setMsg(form, 'Enter a title.', true);
                 return;
             }
-            submitTextRequest(form, value, '', imdbUrl.value.trim());
+            submitTextRequest(form, value, '', imdbUrl.value.trim(), category.value);
         });
         host.appendChild(form);
     }
@@ -579,7 +652,7 @@
 
     // The season picker is also used on series detail pages.
     function renderSeasonPicker(box, mediaType, tmdbId, quality) {
-        box.textContent = 'Chargement…';
+        box.textContent = 'Loading...';
         call('GET', 'State', { mediaType: mediaType, tmdbId: tmdbId }).then(function (st) {
             box.textContent = '';
             var q = st.qualities.filter(function (x) { return x.id === quality; })[0] || st.qualities[0];
@@ -638,7 +711,7 @@
             if (!tmdb) { return; }
             var mediaType = ctx.item.Type === 'Series' ? 'tv' : 'movie';
             buildPanel(page, mediaType, parseInt(tmdb, 10), ctx.info);
-        }).catch(function () { /* l’interface native reste intacte en cas d’erreur */ });
+        }).catch(function () { /* Leave the native interface unchanged if this fails. */ });
     }
 
     function buildPanel(page, mediaType, tmdbId, info) {
@@ -752,7 +825,7 @@
         return form;
     }
 
-    // ------------------------------------------------------------------ démarrage
+    // ------------------------------------------------------------------ startup
 
     var tick = debounce(function () {
         if (!window.ApiClient || !ApiClient.accessToken || !ApiClient.accessToken()) { return; }
@@ -760,7 +833,7 @@
             ensureTextNavigation();
             ensureSearch();
             ensureDetails();
-        } catch (e) { /* ne jamais casser l’interface native */ }
+        } catch (e) { /* Never break the native interface. */ }
     }, 250);
 
     function start() {

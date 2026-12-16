@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.RequestMovies.Services;
 
-/// <summary>Relie un utilisateur Jellyfin à son compte Seerr (par identifiant Jellyfin, puis par nom).</summary>
+/// <summary>Maps a Jellyfin user to a Seerr account by Jellyfin ID and then by name.</summary>
 public sealed class UserMapper
 {
     private readonly SeerrClient _seerr;
@@ -34,13 +34,13 @@ public sealed class UserMapper
             return found;
         }
 
-        // Import automatique (une tentative) puis nouvelle lecture.
+        // Try one automatic import, then look up the user again.
         try
         {
             var resp = await _seerr.ImportJellyfinUsersAsync(new[] { jellyfinUserId.ToString("N") }, ct).ConfigureAwait(false);
             if (!resp.IsSuccess)
             {
-                _logger.LogWarning("RequestMovies : import utilisateur refusé par Seerr (HTTP {Status}).", resp.StatusCode);
+                _logger.LogWarning("RequestMovies: Seerr rejected the user import (HTTP {Status}).", resp.StatusCode);
                 return null;
             }
 
@@ -79,7 +79,7 @@ public sealed class UserMapper
             var resp = await _seerr.GetUsersAsync(take, skip, CancellationToken.None).ConfigureAwait(false);
             if (!resp.IsSuccess)
             {
-                throw new SeerrUnavailableException("Impossible de lire les utilisateurs Seerr.");
+                throw new SeerrUnavailableException("Could not read Seerr users.");
             }
 
             using var doc = JsonDocument.Parse(resp.Body);

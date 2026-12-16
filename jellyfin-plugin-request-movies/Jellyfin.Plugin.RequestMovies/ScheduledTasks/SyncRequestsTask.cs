@@ -7,7 +7,7 @@ using MediaBrowser.Model.Tasks;
 
 namespace Jellyfin.Plugin.RequestMovies.ScheduledTasks;
 
-/// <summary>Vérification de secours (événements manqués) : une seule tâche centralisée, à fréquence modérée.</summary>
+/// <summary>Moderate-frequency fallback check for missed events, handled by one centralized task.</summary>
 public sealed class SyncRequestsTask : IScheduledTask
 {
     private readonly AvailabilityService _availability;

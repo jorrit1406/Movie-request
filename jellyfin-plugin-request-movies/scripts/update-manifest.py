@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Ajoute une version au manifest.json du dépôt de plugins Jellyfin.
-Usage : update-manifest.py <version> <fichier.zip> <url du zip> [targetAbi]
-Lit build.yaml (guid, nom, targetAbi...) sans dépendance externe."""
+"""Add a version to the Jellyfin plugin repository manifest.
+Usage: update-manifest.py <version> <zip-file> <zip-url> [targetAbi]
+Reads build.yaml (guid, name, targetAbi, etc.) without external dependencies."""
 import datetime
 import hashlib
 import json
@@ -55,4 +55,4 @@ plugin["versions"] = [
 ]
 plugin["versions"].insert(0, entry_version)
 json.dump(manifest, open("manifest.json", "w", encoding="utf-8"), indent=2, ensure_ascii=False)
-print(f"manifest.json mis à jour : {version} ({checksum})")
+print(f"Updated manifest.json: {version} ({checksum})")

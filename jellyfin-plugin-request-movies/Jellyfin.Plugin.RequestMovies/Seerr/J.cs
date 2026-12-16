@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Jellyfin.Plugin.RequestMovies.Seerr;
 
-/// <summary>Accès tolérant au JSON de Seerr (les champs absents ou nuls renvoient null).</summary>
+/// <summary>Permissive access to Seerr JSON; missing or null fields return null.</summary>
 internal static class J
 {
     public static JsonElement? Get(this JsonElement? e, string name)

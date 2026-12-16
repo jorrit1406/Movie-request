@@ -17,10 +17,10 @@ public enum MediaState
 }
 
 /// <summary>
-/// Logique pure (sans dépendance Jellyfin) de calcul du statut affiché.
-/// Règle d'or : « Available » uniquement si Jellyfin possède réellement le média.
-/// Codes Seerr supposés : MediaStatus 2=en attente, 3=en traitement, 4=partiel, 5=disponible ;
-/// MediaRequestStatus 1=en attente, 2=approuvée, 3=refusée, 4=échec, 5=terminée (à valider au Spike 1).
+/// Pure status-resolution logic with no Jellyfin dependency.
+/// Rule: "Available" only when the media is actually present in Jellyfin.
+/// Assumed Seerr codes: MediaStatus 2=pending, 3=processing, 4=partial, 5=available;
+/// MediaRequestStatus 1=pending, 2=approved, 3=declined, 4=failed, 5=completed (to be validated in Spike 1).
 /// </summary>
 public static class MediaStateResolver
 {
@@ -52,7 +52,7 @@ public static class MediaStateResolver
         _ => string.Empty
     };
 
-    /// <summary>Une demande peut être (re)lancée dans ces états.</summary>
+    /// <summary>Requests can be created or retried in these states.</summary>
     public static bool CanRequest(MediaState state)
         => state is MediaState.None or MediaState.Failed or MediaState.Declined or MediaState.Partial;
 
@@ -67,7 +67,7 @@ public static class MediaStateResolver
         {
             case 4:
             case 5:
-                // Seerr le dit disponible mais Jellyfin ne le voit pas encore.
+                // Seerr reports it as available, but Jellyfin has not indexed it yet.
                 return MediaState.ImportPending;
             case 3:
                 return MediaState.Processing;

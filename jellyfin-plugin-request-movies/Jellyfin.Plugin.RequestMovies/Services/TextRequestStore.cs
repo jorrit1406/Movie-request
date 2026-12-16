@@ -23,56 +23,127 @@ public sealed class TextRequestStore
             ? JsonSerializer.Deserialize<List<StoredTextRequest>>(File.ReadAllText(_filePath))
                 ?? throw new InvalidDataException("The text request list could not be read.")
             : new List<StoredTextRequest>();
+
+        foreach (var request in _requests)
+        {
+            request.Category = TextRequestCategories.IsValid(request.Category)
+                ? request.Category.ToLowerInvariant()
+                : TextRequestCategories.Movie;
+        }
     }
 
-    public IReadOnlyList<TextRequestDto> GetAll(Guid userId)
+    public IReadOnlyList<TextRequestDto> GetAll(Guid userId, string username)
     {
         lock (_sync)
         {
+            var updatedLegacyOwners = false;
+            foreach (var request in _requests)
+            {
+                if (request.RequestedByUserId is null
+                    && !string.IsNullOrWhiteSpace(username)
+                    && string.Equals(request.RequestedBy, username, StringComparison.OrdinalIgnoreCase))
+                {
+                    request.RequestedByUserId = userId;
+                    updatedLegacyOwners = true;
+                }
+            }
+
+            if (updatedLegacyOwners)
+            {
+                Save(_requests);
+            }
+
             return _requests
-                .OrderByDescending(request => request.VoterIds.Count)
+                .OrderByDescending(request => EffectiveVoteCount(request, userId, username))
                 .ThenByDescending(request => request.CreatedAtUtc)
-                .Select(request => ToDto(request, userId))
+                .Select(request => ToDto(request, userId, username))
                 .ToArray();
         }
     }
 
-    public TextRequestDto Add(string title, string notes, string requestedBy, string? imdbId = null)
+    public TextRequestOperationResult Submit(
+        string title,
+        string notes,
+        string requestedBy,
+        Guid requestedByUserId,
+        string category,
+        string? imdbId = null)
     {
         lock (_sync)
         {
+            var duplicate = _requests.FirstOrDefault(request => IsDuplicate(request, title, category, imdbId));
+            if (duplicate is not null)
+            {
+                if (duplicate.IsDone)
+                {
+                    return new TextRequestOperationResult(TextRequestOperationStatus.AlreadyCompleted, ToDto(duplicate, requestedByUserId, requestedBy));
+                }
+
+                if (IsRequester(duplicate, requestedByUserId, requestedBy))
+                {
+                    return new TextRequestOperationResult(TextRequestOperationStatus.OwnRequest, ToDto(duplicate, requestedByUserId, requestedBy));
+                }
+
+                if (duplicate.VoterIds.Contains(requestedByUserId))
+                {
+                    return new TextRequestOperationResult(TextRequestOperationStatus.AlreadyVoted, ToDto(duplicate, requestedByUserId, requestedBy));
+                }
+
+                var updatedRequests = _requests.Select(item => item.Id != duplicate.Id
+                    ? item
+                    : CopyWithVoteState(item, requestedByUserId, true)).ToList();
+                Save(updatedRequests);
+                duplicate.VoterIds = updatedRequests.First(item => item.Id == duplicate.Id).VoterIds;
+                return new TextRequestOperationResult(TextRequestOperationStatus.VoteAdded, ToDto(duplicate, requestedByUserId, requestedBy));
+            }
+
             var request = new StoredTextRequest
             {
                 Id = Guid.NewGuid(),
                 Title = title,
+                Category = category,
                 Notes = notes,
                 RequestedBy = requestedBy,
+                RequestedByUserId = requestedByUserId,
                 CreatedAtUtc = DateTime.UtcNow,
                 ImdbId = imdbId
             };
             var updated = _requests.Append(request).ToList();
             Save(updated);
             _requests.Add(request);
-            return ToDto(request, Guid.Empty);
+            return new TextRequestOperationResult(TextRequestOperationStatus.Created, ToDto(request, requestedByUserId, requestedBy));
         }
     }
 
-    public TextRequestDto? ToggleVote(Guid id, Guid userId)
+    public TextRequestOperationResult ToggleVote(Guid id, Guid userId, string username)
     {
         lock (_sync)
         {
             var request = _requests.FirstOrDefault(item => item.Id == id);
             if (request is null)
             {
-                return null;
+                return new TextRequestOperationResult(TextRequestOperationStatus.NotFound, null);
             }
 
+            if (IsRequester(request, userId, username))
+            {
+                return new TextRequestOperationResult(TextRequestOperationStatus.OwnRequest, ToDto(request, userId, username));
+            }
+
+            if (request.IsDone)
+            {
+                return new TextRequestOperationResult(TextRequestOperationStatus.AlreadyCompleted, ToDto(request, userId, username));
+            }
+
+            var addVote = !request.VoterIds.Contains(userId);
             var updated = _requests.Select(item => item.Id != id
                 ? item
-                : CopyWithVote(item, userId)).ToList();
+                : CopyWithVoteState(item, userId, addVote)).ToList();
             Save(updated);
             request.VoterIds = updated.First(item => item.Id == id).VoterIds;
-            return ToDto(request, userId);
+            return new TextRequestOperationResult(
+                addVote ? TextRequestOperationStatus.VoteAdded : TextRequestOperationStatus.VoteRemoved,
+                ToDto(request, userId, username));
         }
     }
 
@@ -160,10 +231,46 @@ public sealed class TextRequestStore
         }
     }
 
-    private static StoredTextRequest CopyWithVote(StoredTextRequest request, Guid userId)
+    private static bool IsDuplicate(StoredTextRequest request, string title, string category, string? imdbId)
+    {
+        if (!string.Equals(request.Category, category, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return (!string.IsNullOrEmpty(imdbId)
+                && string.Equals(request.ImdbId, imdbId, StringComparison.OrdinalIgnoreCase))
+            || string.Equals(NormalizeTitle(request.Title), NormalizeTitle(title), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string NormalizeTitle(string title)
+        => string.Join(" ", title.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    private static bool IsRequester(StoredTextRequest request, Guid userId, string username)
+    {
+        if (request.RequestedByUserId is Guid requestedByUserId)
+        {
+            return requestedByUserId == userId;
+        }
+
+        return !string.IsNullOrWhiteSpace(username)
+            && string.Equals(request.RequestedBy, username, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static int EffectiveVoteCount(StoredTextRequest request, Guid userId, string username)
+    {
+        var voteCount = request.VoterIds.Count;
+        var requesterVoteExists = request.RequestedByUserId is Guid requesterUserId
+            ? request.VoterIds.Contains(requesterUserId)
+            : IsRequester(request, userId, username) && request.VoterIds.Contains(userId);
+        return requesterVoteExists ? voteCount - 1 : voteCount;
+    }
+
+    private static StoredTextRequest CopyWithVoteState(StoredTextRequest request, Guid userId, bool hasVote)
     {
         var voterIds = new List<Guid>(request.VoterIds);
-        if (!voterIds.Remove(userId))
+        voterIds.RemoveAll(voterId => voterId == userId);
+        if (hasVote)
         {
             voterIds.Add(userId);
         }
@@ -172,8 +279,10 @@ public sealed class TextRequestStore
         {
             Id = request.Id,
             Title = request.Title,
+            Category = request.Category,
             Notes = request.Notes,
             RequestedBy = request.RequestedBy,
+            RequestedByUserId = request.RequestedByUserId,
             CreatedAtUtc = request.CreatedAtUtc,
             VoterIds = voterIds,
             IsDone = request.IsDone,
@@ -187,8 +296,10 @@ public sealed class TextRequestStore
         {
             Id = request.Id,
             Title = request.Title,
+            Category = request.Category,
             Notes = request.Notes,
             RequestedBy = request.RequestedBy,
+            RequestedByUserId = request.RequestedByUserId,
             CreatedAtUtc = request.CreatedAtUtc,
             VoterIds = request.VoterIds,
             IsDone = true,
@@ -196,19 +307,25 @@ public sealed class TextRequestStore
         };
     }
 
-    private static TextRequestDto ToDto(StoredTextRequest request, Guid userId)
-        => new()
+    private static TextRequestDto ToDto(StoredTextRequest request, Guid userId, string username)
+    {
+        var isRequester = IsRequester(request, userId, username);
+
+        return new TextRequestDto
         {
             Id = request.Id,
             Title = request.Title,
+            Category = request.Category,
             Notes = request.Notes,
             RequestedBy = request.RequestedBy,
             CreatedAtUtc = request.CreatedAtUtc,
-            VoteCount = request.VoterIds.Count,
-            HasVoted = request.VoterIds.Contains(userId),
+            VoteCount = EffectiveVoteCount(request, userId, username),
+            HasVoted = !isRequester && request.VoterIds.Contains(userId),
+            CanVote = !isRequester && !request.IsDone,
             IsDone = request.IsDone,
             ImdbId = request.ImdbId
         };
+    }
 
     private void Save(IReadOnlyCollection<StoredTextRequest> requests)
     {
@@ -225,11 +342,17 @@ public sealed class TextRequestStore
         [JsonPropertyName("title")]
         public string Title { get; set; } = string.Empty;
 
+        [JsonPropertyName("category")]
+        public string Category { get; set; } = TextRequestCategories.Movie;
+
         [JsonPropertyName("notes")]
         public string Notes { get; set; } = string.Empty;
 
         [JsonPropertyName("requestedBy")]
         public string RequestedBy { get; set; } = string.Empty;
+
+        [JsonPropertyName("requestedByUserId")]
+        public Guid? RequestedByUserId { get; set; }
 
         [JsonPropertyName("createdAtUtc")]
         public DateTime CreatedAtUtc { get; set; }
@@ -244,3 +367,16 @@ public sealed class TextRequestStore
         public string? ImdbId { get; set; }
     }
 }
+
+public enum TextRequestOperationStatus
+{
+    Created,
+    VoteAdded,
+    AlreadyVoted,
+    VoteRemoved,
+    OwnRequest,
+    AlreadyCompleted,
+    NotFound
+}
+
+public sealed record TextRequestOperationResult(TextRequestOperationStatus Status, TextRequestDto? Request);

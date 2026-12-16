@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 
 namespace Jellyfin.Plugin.RequestMovies.Services;
 
-/// <summary>Cache à expiration avec déduplication des requêtes concurrentes (une seule fabrique par clé).</summary>
+/// <summary>Expiration-based cache that deduplicates concurrent requests using one factory per key.</summary>
 public sealed class AsyncCache<T>
 {
     private readonly ConcurrentDictionary<string, Entry> _entries = new();

@@ -9,7 +9,7 @@ using MediaBrowser.Model.Serialization;
 
 namespace Jellyfin.Plugin.RequestMovies;
 
-/// <summary>Point d'entrée du plugin Request Movies.</summary>
+/// <summary>Request Movies plugin entry point.</summary>
 public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 {
     public Plugin(IApplicationPaths applicationPaths, IXmlSerializer xmlSerializer)
@@ -22,7 +22,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 
     public override string Name => "Request Movies";
 
-    // GUID stable : ne jamais le modifier après la première publication.
+    // This GUID is permanent; never change it after the first release.
     public override Guid Id => Guid.Parse("6f1d3c52-8a7b-4e0d-9b2a-5c4e7d91a3f8");
 
     public IEnumerable<PluginPageInfo> GetPages()

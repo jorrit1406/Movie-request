@@ -61,6 +61,27 @@ public sealed class TextRequestStore
         }
     }
 
+    public IReadOnlyList<TextRequestDto> Search(string query, Guid userId, string username)
+    {
+        var normalizedQuery = NormalizeTitle(query);
+        if (normalizedQuery.Length == 0)
+        {
+            return Array.Empty<TextRequestDto>();
+        }
+
+        lock (_sync)
+        {
+            return _requests
+                .Where(request => NormalizeTitle(request.Title).Contains(normalizedQuery, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(request => request.IsDone)
+                .ThenByDescending(request => EffectiveVoteCount(request, userId, username))
+                .ThenByDescending(request => request.CreatedAtUtc)
+                .Take(50)
+                .Select(request => ToDto(request, userId, username))
+                .ToArray();
+        }
+    }
+
     public TextRequestOperationResult Submit(
         string title,
         string notes,

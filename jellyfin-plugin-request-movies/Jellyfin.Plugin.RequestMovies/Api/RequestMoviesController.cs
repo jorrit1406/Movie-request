@@ -127,6 +127,30 @@ public class RequestMoviesController : ControllerBase
         return Ok(_textRequests.GetAll(userId.Value, CurrentUsername(userId.Value)));
     }
 
+    [HttpGet("TextRequests/Search")]
+    [Authorize]
+    public ActionResult SearchTextRequests([FromQuery] string? query)
+    {
+        var userId = CurrentUserId();
+        if (userId is null)
+        {
+            return Unauthorized();
+        }
+
+        var searchQuery = (query ?? string.Empty).Trim();
+        if (searchQuery.Length is < 2 or > 100)
+        {
+            return BadRequest(new { message = "Search text must be 2 to 100 characters." });
+        }
+
+        if (!_limiter.TryAcquire($"text-search:{userId}", 120, TimeSpan.FromMinutes(1)))
+        {
+            return StatusCode(StatusCodes.Status429TooManyRequests, new { message = "Too many searches. Please wait a moment." });
+        }
+
+        return Ok(_textRequests.Search(searchQuery, userId.Value, CurrentUsername(userId.Value)));
+    }
+
     [HttpPost("TextRequests")]
     [Authorize]
     public ActionResult AddTextRequest([FromBody] CreateTextRequestBody body)

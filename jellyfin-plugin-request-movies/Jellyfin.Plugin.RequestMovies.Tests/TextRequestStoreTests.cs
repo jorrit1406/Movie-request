@@ -178,6 +178,39 @@ public class TextRequestStoreTests
     }
 
     [Fact]
+    public void SearchFindsPartialTitleMatchesAndReturnsVotingState()
+    {
+        var dataPath = Path.Combine(Path.GetTempPath(), "RequestMoviesTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dataPath);
+        try
+        {
+            var store = new TextRequestStore(CreateApplicationPaths(dataPath));
+            var ownerId = Guid.NewGuid();
+            var voterId = Guid.NewGuid();
+            var activeRequest = AddRequest(store, "The Example Movie", "Owner", ownerId);
+            var completedRequest = AddRequest(store, "Example Audiobook", "Another owner", Guid.NewGuid(), TextRequestCategories.Audiobook);
+            AddRequest(store, "Unrelated title", "Owner", Guid.NewGuid());
+            Assert.Equal(TextRequestOperationStatus.VoteAdded, store.ToggleVote(activeRequest.Id, voterId, "Voter").Status);
+            Assert.True(store.MarkDone(completedRequest.Id));
+
+            var matches = store.Search("  EXAMPLE  ", voterId, "Voter");
+
+            Assert.Equal(2, matches.Count);
+            Assert.Equal(activeRequest.Id, matches[0].Id);
+            Assert.True(matches[0].HasVoted);
+            Assert.True(matches[0].CanVote);
+            Assert.Equal(completedRequest.Id, matches[1].Id);
+            Assert.True(matches[1].IsDone);
+            Assert.False(matches[1].CanVote);
+            Assert.Empty(store.Search("no match", voterId, "Voter"));
+        }
+        finally
+        {
+            Directory.Delete(dataPath, true);
+        }
+    }
+
+    [Fact]
     public void RequesterCannotVoteForTheirOwnRequest()
     {
         var dataPath = Path.Combine(Path.GetTempPath(), "RequestMoviesTests", Guid.NewGuid().ToString("N"));

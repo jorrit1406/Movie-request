@@ -12,7 +12,9 @@ https://raw.githubusercontent.com/JorritRomijn/Movie-request/main/jellyfin-plugi
 
 ## Features
 
-- **Shared request list**: automatically available in the Jellyfin side menu to signed-in users.
+- **Shared request list**: available to signed-in users from the Jellyfin Web side menu and, when installed,
+  directly below Jellyfin Enhanced in the profile menu.
+- **Search integration**: matching shared requests appear alongside Jellyfin Web search results, with category, completion, and voting details.
 - **Categories**: Movie, TV Series, Book, and Audiobook.
 - **Duplicate requests**: submitting an existing active request adds one vote instead of creating a duplicate. Requesters
   cannot vote for their own items. Matching is scoped to the category.
@@ -38,7 +40,8 @@ https://raw.githubusercontent.com/JorritRomijn/Movie-request/main/jellyfin-plugi
 
 The plugin automatically loads its client script when Jellyfin serves the Web app. No manual changes to Jellyfin's
 `index.html` are required. If you are upgrading from a version that required the legacy web loader, its existing script
-tag is detected and will not be duplicated.
+tag is detected and will not be duplicated. The custom menu and search integration apply to Jellyfin Web; native
+Jellyfin apps do not load server-injected Web scripts.
 
 Older plugin versions can still use the legacy helper script. On a Linux package installation, run it against
 `/usr/share/jellyfin/web/index.html`. For Docker, use the `index.html` path in the container or mounted Jellyfin Web

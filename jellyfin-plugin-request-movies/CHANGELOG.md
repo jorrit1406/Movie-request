@@ -2,6 +2,8 @@
 
 ## 1.3.0
 - Automatically load the Jellyfin Web client script without requiring a manual `index.html` edit.
+- Add the request-list shortcut below Jellyfin Enhanced in the profile menu when present, and show matching requests
+  in Jellyfin Web search.
 - Add Movie, TV Series, Book, and Audiobook categories to the shared request list.
 - Turn duplicate submissions into a single vote on the existing request and prevent requesters from voting for their own items.
 - Keep all plugin metadata and user-facing messages in English.

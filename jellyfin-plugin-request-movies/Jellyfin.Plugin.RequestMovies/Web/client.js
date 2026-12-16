@@ -375,6 +375,55 @@
         drawer.appendChild(link);
     }
 
+    function ensureEnhancedMenuNavigation() {
+        if (document.querySelector('[data-rm-enhanced-nav]')) { return; }
+        var items = document.querySelectorAll('a, button, [role="menuitem"]');
+        for (var i = 0; i < items.length; i++) {
+            var item = items[i];
+            var text = (item.innerText || item.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+            if (text.indexOf('jellyfin enhanced') < 0 || text.length > 60) { continue; }
+
+            var link = item.cloneNode(true);
+            for (var attributeIndex = link.attributes.length - 1; attributeIndex >= 0; attributeIndex--) {
+                var attributeName = link.attributes[attributeIndex].name.toLowerCase();
+                if (attributeName === 'id' || attributeName.indexOf('data-') === 0 || attributeName.indexOf('on') === 0) {
+                    link.removeAttribute(link.attributes[attributeIndex].name);
+                }
+            }
+            link.dataset.rmEnhancedNav = 'true';
+            link.setAttribute('aria-label', 'Request list');
+            if (link.tagName === 'A') {
+                link.setAttribute('href', '#');
+            } else if (link.tagName === 'BUTTON') {
+                link.setAttribute('type', 'button');
+            }
+
+            var label = link.querySelector('.navMenuOptionText, .sectionName, .listItemBodyText');
+            if (!label) {
+                var labels = link.querySelectorAll('span');
+                if (labels.length > 1) { label = labels[labels.length - 1]; }
+            }
+            if (label) { label.textContent = 'Request list'; }
+            else { link.textContent = 'Request list'; }
+            var icon = link.querySelector('.material-icons, .navMenuOptionIcon');
+            if (icon) { icon.textContent = 'playlist_add'; }
+            link.addEventListener('click', function (event) {
+                event.preventDefault();
+                showTextList();
+            });
+
+            var parent = item.parentNode;
+            if (parent && parent.nodeName === 'LI' && parent.parentNode) {
+                var row = parent.cloneNode(false);
+                parent.parentNode.insertBefore(row, parent.nextSibling);
+                row.appendChild(link);
+            } else if (parent) {
+                parent.insertBefore(link, item.nextSibling);
+            }
+            return;
+        }
+    }
+
     // ------------------------------------------------------------------ on-demand search
 
     var searchSeq = 0;
@@ -414,8 +463,10 @@
         var searchState = { seerrSettled: false, hasSeerrResults: false, imdbResponse: null };
         var seerrHost = el('div', {});
         var imdbHost = el('div', {});
+        var textRequestHost = el('div', {});
         host.appendChild(seerrHost);
         host.appendChild(imdbHost);
+        host.appendChild(textRequestHost);
         call('GET', 'Search', { query: q }).then(function (res) {
             if (seq !== searchSeq) { return; }
             searchState.seerrSettled = true;
@@ -433,6 +484,74 @@
             }
         });
         searchImdb(input, imdbHost, q, seq, searchState);
+        searchTextRequests(input, textRequestHost, q, seq);
+    }
+
+    function searchTextRequests(input, host, query, sequence) {
+        call('GET', 'TextRequests/Search', { query: query }).then(function (requests) {
+            if (sequence !== searchSeq || input.value.trim() !== query) { return; }
+            renderTextRequestMatches(host, requests, input, query, sequence);
+        }, function (error) {
+            if (sequence !== searchSeq || input.value.trim() !== query) { return; }
+            host.textContent = '';
+            host.appendChild(el('h2', { text: 'Shared request list' }));
+            errorMessage(error).then(function (message) {
+                if (sequence === searchSeq && input.value.trim() === query) {
+                    host.appendChild(el('p', { class: 'rm-note err', text: message }));
+                }
+            });
+        });
+    }
+
+    function renderTextRequestMatches(host, requests, input, query, sequence) {
+        host.textContent = '';
+        host.appendChild(el('h2', { text: 'Shared request list' }));
+        if (!requests.length) {
+            host.appendChild(el('p', { class: 'rm-note', text: 'No matching requests in the shared list.' }));
+            return;
+        }
+
+        requests.forEach(function (request) {
+            var entry = el('article', { class: 'rm-text-entry' });
+            entry.appendChild(el('div', { class: 'rm-text-entry-title' }, [
+                el('span', { text: request.title }),
+                el('span', { class: 'rm-badge', text: categoryLabel(request.category) }),
+                request.isDone ? el('span', { class: 'rm-note', text: 'Completed' }) : null
+            ]));
+            if (request.notes) { entry.appendChild(el('p', { text: request.notes })); }
+            var createdAt = new Date(request.createdAtUtc);
+            entry.appendChild(el('div', {
+                class: 'rm-text-entry-meta',
+                text: request.requestedBy + ' · ' + (isNaN(createdAt.getTime()) ? '' : createdAt.toLocaleDateString('en-GB'))
+            }));
+
+            var actions = el('div', { class: 'rm-text-entry-actions' });
+            actions.appendChild(el('span', {
+                class: 'rm-text-vote-count',
+                text: request.voteCount + (request.voteCount === 1 ? ' vote' : ' votes')
+            }));
+            if (request.canVote) {
+                var vote = el('button', {
+                    class: 'rm-btn' + (request.hasVoted ? ' secondary' : ''),
+                    type: 'button',
+                    text: request.hasVoted ? 'Remove my vote' : 'Vote',
+                    onclick: function () {
+                        vote.disabled = true;
+                        call('POST', 'TextRequests/' + encodeURIComponent(request.id) + '/Vote').then(function () {
+                            searchTextRequests(input, host, query, sequence);
+                        }, function (error) {
+                            errorMessage(error).then(function (message) { setMsg(entry, message, true); });
+                            vote.disabled = false;
+                        });
+                    }
+                });
+                actions.appendChild(vote);
+            } else if (!request.isDone) {
+                actions.appendChild(el('span', { class: 'rm-note', text: 'Your request' }));
+            }
+            entry.appendChild(actions);
+            host.appendChild(entry);
+        });
     }
 
     function renderSearch(host, res) {
@@ -831,6 +950,7 @@
         if (!window.ApiClient || !ApiClient.accessToken || !ApiClient.accessToken()) { return; }
         try {
             ensureTextNavigation();
+            ensureEnhancedMenuNavigation();
             ensureSearch();
             ensureDetails();
         } catch (e) { /* Never break the native interface. */ }

@@ -12,16 +12,16 @@
         "changelog": "Version 1.2.9.0",
         "targetAbi": "12.4.0",
         "sourceUrl": "https://github.com/jorrit1406/Movie-request/releases/download/v1.2.9/request-movies_12.4_1.2.9.zip",
-        "checksum": "f42ff4fdc7510b088f8e29f482af80b2",
-        "timestamp": "2026-12-16T08:49:51Z"
+        "checksum": "c86d843f637443b0f294167acec973ab",
+        "timestamp": "2026-12-16T09:18:34Z"
       },
       {
         "version": "1.2.9.0",
         "changelog": "Version 1.2.9.0",
         "targetAbi": "10.11.0",
         "sourceUrl": "https://github.com/jorrit1406/Movie-request/releases/download/v1.2.9/request-movies_10.11_1.2.9.zip",
-        "checksum": "e29bddc3c698079c3d081a837e283d15",
-        "timestamp": "2026-12-16T08:49:51Z"
+        "checksum": "728642fd62747dbddf64f36f8eae3fd1",
+        "timestamp": "2026-12-16T09:18:34Z"
       },
       {
         "version": "1.2.8.0",

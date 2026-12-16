@@ -111,11 +111,52 @@
         drawer.append(link);
     }
 
+    function addProfileMenuItem() {
+        const enhancedLink = document.querySelector(
+            "#app-user-menu #jellyfinEnhancedUserMenuLink"
+        );
+        if (!enhancedLink?.parentNode || document.getElementById("movieRequestsUserMenuLink")) return;
+
+        const link = enhancedLink.cloneNode(true);
+        link.id = "movieRequestsUserMenuLink";
+        link.setAttribute("href", "#");
+        link.setAttribute("aria-label", "Movie Requests");
+
+        const svgIcon = link.querySelector("svg");
+        if (svgIcon?.parentNode) {
+            const icon = document.createElement("span");
+            icon.className = "material-icons";
+            icon.setAttribute("aria-hidden", "true");
+            icon.textContent = "movie";
+            svgIcon.parentNode.replaceChild(icon, svgIcon);
+        } else {
+            const icon = link.querySelector(".material-icons, .navMenuOptionIcon");
+            if (icon) icon.textContent = "movie";
+        }
+
+        const label = link.querySelector(
+            ".MuiListItemText-primary, .navMenuOptionText, .sectionName, .listItemBodyText"
+        );
+        if (label) label.textContent = "Movie Requests";
+
+        link.addEventListener("click", event => {
+            event.preventDefault();
+            event.stopPropagation();
+            const userMenu = document.getElementById("app-user-menu");
+            userMenu?.querySelector(":scope > .MuiBackdrop-root")?.click();
+            openDialog();
+        });
+
+        enhancedLink.parentNode.insertBefore(link, enhancedLink.nextSibling);
+    }
+
     function initialize() {
         addNavigationItem();
+        addProfileMenuItem();
 
         const observer = new MutationObserver(() => {
             addNavigationItem();
+            addProfileMenuItem();
         });
         observer.observe(document.body, { childList: true, subtree: true });
     }

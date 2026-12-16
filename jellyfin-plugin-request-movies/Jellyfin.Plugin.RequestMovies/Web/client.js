@@ -376,60 +376,43 @@
     }
 
     function ensureEnhancedMenuNavigation() {
-        if (document.querySelector('[data-rm-enhanced-nav]')) { return; }
-        var items = document.querySelectorAll('a, button, [role="menuitem"], [role="button"], .emby-button, [tabindex="0"]');
-        for (var i = 0; i < items.length; i++) {
-            var item = items[i];
-            var text = (item.innerText || item.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
-            if (text.indexOf('jellyfin enhanced') < 0 || text.length > 60 || !item.getClientRects().length) { continue; }
+        var oldLink = document.querySelector('[data-rm-enhanced-nav]');
+        if (oldLink) { oldLink.remove(); }
 
-            var hasExactLabel = text === 'jellyfin enhanced';
-            var descendants = item.querySelectorAll('*');
-            for (var descendantIndex = 0; !hasExactLabel && descendantIndex < descendants.length; descendantIndex++) {
-                var descendantText = (descendants[descendantIndex].textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
-                hasExactLabel = descendantText === 'jellyfin enhanced';
-            }
-            if (!hasExactLabel) { continue; }
+        var enhancedLink = document.querySelector('#app-user-menu #jellyfinEnhancedUserMenuLink');
+        if (!enhancedLink || !enhancedLink.parentNode || document.getElementById('requestMoviesUserMenuLink')) { return; }
 
-            var link = item.cloneNode(true);
-            for (var attributeIndex = link.attributes.length - 1; attributeIndex >= 0; attributeIndex--) {
-                var attributeName = link.attributes[attributeIndex].name.toLowerCase();
-                if (attributeName === 'id' || attributeName.indexOf('data-') === 0 || attributeName.indexOf('on') === 0) {
-                    link.removeAttribute(link.attributes[attributeIndex].name);
-                }
-            }
-            link.dataset.rmEnhancedNav = 'true';
-            link.setAttribute('aria-label', 'Request list');
-            if (link.tagName === 'A') {
-                link.setAttribute('href', '#');
-            } else if (link.tagName === 'BUTTON') {
-                link.setAttribute('type', 'button');
-            }
+        var link = enhancedLink.cloneNode(true);
+        link.id = 'requestMoviesUserMenuLink';
+        link.setAttribute('href', '#');
+        link.setAttribute('aria-label', 'Request list');
+        link.removeAttribute('data-rm-enhanced-nav');
 
-            var label = link.querySelector('.navMenuOptionText, .sectionName, .listItemBodyText');
-            if (!label) {
-                var labels = link.querySelectorAll('span');
-                if (labels.length > 1) { label = labels[labels.length - 1]; }
-            }
-            if (label) { label.textContent = 'Request list'; }
-            else { link.textContent = 'Request list'; }
-            var icon = link.querySelector('.material-icons, .navMenuOptionIcon');
+        var icon = link.querySelector('svg');
+        if (icon && icon.parentNode) {
+            var replacementIcon = document.createElement('span');
+            replacementIcon.className = 'material-icons';
+            replacementIcon.setAttribute('aria-hidden', 'true');
+            replacementIcon.textContent = 'playlist_add';
+            icon.parentNode.replaceChild(replacementIcon, icon);
+        } else {
+            icon = link.querySelector('.material-icons, .navMenuOptionIcon');
             if (icon) { icon.textContent = 'playlist_add'; }
-            link.addEventListener('click', function (event) {
-                event.preventDefault();
-                showTextList();
-            });
-
-            var parent = item.parentNode;
-            if (parent && parent.nodeName === 'LI' && parent.parentNode) {
-                var row = parent.cloneNode(false);
-                parent.parentNode.insertBefore(row, parent.nextSibling);
-                row.appendChild(link);
-            } else if (parent) {
-                parent.insertBefore(link, item.nextSibling);
-            }
-            return;
         }
+
+        var label = link.querySelector('.MuiListItemText-primary, .navMenuOptionText, .sectionName, .listItemBodyText');
+        if (label) { label.textContent = 'Request list'; }
+
+        link.addEventListener('click', function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+            var userMenu = document.getElementById('app-user-menu');
+            var backdrop = userMenu && userMenu.querySelector(':scope > .MuiBackdrop-root');
+            if (backdrop) { backdrop.click(); }
+            showTextList();
+        });
+
+        enhancedLink.parentNode.insertBefore(link, enhancedLink.nextSibling);
     }
 
     // ------------------------------------------------------------------ on-demand search

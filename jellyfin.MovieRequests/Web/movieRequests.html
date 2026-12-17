@@ -21,9 +21,16 @@
             <h2 id="searchHeading">Request a movie</h2>
             <label class="sr-only" for="searchInput">Search movie titles</label>
             <input id="searchInput" type="search" maxlength="200" autocomplete="off"
-                   placeholder="Search movies on TMDb..." aria-describedby="searchMessage">
+                   placeholder="Search movies on Jellyfin and TMDb..." aria-describedby="searchMessage">
             <p id="searchMessage" class="message" role="status" aria-live="polite"></p>
-            <div id="searchResults" class="movie-grid"></div>
+            <section id="libraryResultsSection" class="results-group" aria-labelledby="libraryResultsHeading" hidden>
+                <h3 id="libraryResultsHeading">Already in your Jellyfin library</h3>
+                <div id="libraryResults" class="library-results"></div>
+            </section>
+            <section id="suggestionResultsSection" class="results-group" aria-labelledby="suggestionResultsHeading" hidden>
+                <h3 id="suggestionResultsHeading">Suggestions to request</h3>
+                <div id="searchResults" class="movie-grid"></div>
+            </section>
         </section>
 
         <section class="requests-section" aria-labelledby="requestsHeading">
@@ -32,10 +39,31 @@
                     <p class="eyebrow">COMMUNITY PICKS</p>
                     <h2 id="requestsHeading">Requested movies</h2>
                 </div>
-                <span id="requestCount" class="count"></span>
+            </div>
+            <div class="request-tabs" role="tablist" aria-label="Movie request categories">
+                <button id="suggestionsTab" class="request-tab" type="button" role="tab"
+                        aria-selected="true" aria-controls="suggestionsPanel" data-tab="suggestions">
+                    Suggestions <span id="suggestionsCount" class="tab-count"></span>
+                </button>
+                <button id="reportedTab" class="request-tab" type="button" role="tab"
+                        aria-selected="false" aria-controls="reportedPanel" data-tab="reported" tabindex="-1">
+                    Reported problems <span id="reportedCount" class="tab-count"></span>
+                </button>
+                <button id="doneTab" class="request-tab" type="button" role="tab"
+                        aria-selected="false" aria-controls="donePanel" data-tab="done" tabindex="-1">
+                    Done <span id="doneCount" class="tab-count"></span>
+                </button>
             </div>
             <p id="listMessage" class="message" role="status" aria-live="polite"></p>
-            <div id="requestList" class="request-list"></div>
+            <section id="suggestionsPanel" class="tab-panel" role="tabpanel" aria-labelledby="suggestionsTab">
+                <div id="suggestionsList" class="request-list"></div>
+            </section>
+            <section id="reportedPanel" class="tab-panel" role="tabpanel" aria-labelledby="reportedTab" hidden>
+                <div id="reportedList" class="request-list"></div>
+            </section>
+            <section id="donePanel" class="tab-panel" role="tabpanel" aria-labelledby="doneTab" hidden>
+                <div id="doneList" class="request-list"></div>
+            </section>
         </section>
         <footer>Movie information and artwork provided by TMDb.</footer>
     </main>

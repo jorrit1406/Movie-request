@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 using Jellyfin.Data.Enums;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
@@ -8,11 +6,33 @@ namespace Jellyfin.MovieRequests.Services;
 
 public sealed class LibraryMovieLookup : ILibraryMovieLookup
 {
+    private const int SearchResultLimit = 20;
     private readonly ILibraryManager _libraryManager;
 
     public LibraryMovieLookup(ILibraryManager libraryManager)
     {
         _libraryManager = libraryManager;
+    }
+
+    public IReadOnlyList<ExistingLibraryMovie> SearchMovies(
+        string query,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(query);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var movies = _libraryManager.GetItemList(new InternalItemsQuery
+        {
+            SearchTerm = query,
+            IncludeItemTypes = [BaseItemKind.Movie],
+            Recursive = true,
+            Limit = SearchResultLimit
+        });
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return movies
+            .Select(item => new ExistingLibraryMovie(item.Name, item.ProductionYear))
+            .ToArray();
     }
 
     public ExistingLibraryMovie? FindMovie(
@@ -23,7 +43,6 @@ public sealed class LibraryMovieLookup : ILibraryMovieLookup
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var normalizedTitle = NormalizeTitle(title);
         var movies = _libraryManager.GetItemList(new InternalItemsQuery
         {
             SearchTerm = title,
@@ -34,7 +53,7 @@ public sealed class LibraryMovieLookup : ILibraryMovieLookup
         cancellationToken.ThrowIfCancellationRequested();
         foreach (var item in movies)
         {
-            if (!string.Equals(NormalizeTitle(item.Name), normalizedTitle, StringComparison.Ordinal))
+            if (!MovieTitleMatcher.AreEquivalent(item.Name, title))
             {
                 continue;
             }
@@ -49,25 +68,5 @@ public sealed class LibraryMovieLookup : ILibraryMovieLookup
         }
 
         return null;
-    }
-
-    private static string NormalizeTitle(string title)
-    {
-        var normalized = title.Normalize(NormalizationForm.FormD);
-        var builder = new StringBuilder(normalized.Length);
-        foreach (var character in normalized)
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark)
-            {
-                continue;
-            }
-
-            if (char.IsLetterOrDigit(character))
-            {
-                builder.Append(char.ToUpperInvariant(character));
-            }
-        }
-
-        return builder.ToString();
     }
 }

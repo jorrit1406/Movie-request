@@ -12,6 +12,12 @@ public interface IRequestService
 
     bool HasRequestForTmDbId(int tmDbId);
 
+    IReadOnlyList<MovieProblemReport> GetOpenProblemReports();
+
+    void AddProblemReport(MovieProblemReport report);
+
+    bool ResolveProblemReport(Guid reportId);
+
     bool AddVote(Guid requestId, Guid userId, string username);
 
     bool RemoveVote(Guid requestId, Guid userId);

@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Jellyfin.MovieRequests.Api;
 
-/// <summary>Query parameters for searching TMDb movies.</summary>
+/// <summary>Query parameters for searching Jellyfin movies and request suggestions.</summary>
 public sealed record SearchMoviesRequest
 {
     /// <summary>Movie title or search terms.</summary>

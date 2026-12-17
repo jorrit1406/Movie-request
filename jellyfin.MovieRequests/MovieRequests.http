@@ -1,17 +1,22 @@
 @baseUrl = http://localhost:8096
 @jellyfinToken = replace-with-a-valid-jellyfin-access-token
 @requestId = replace-with-a-request-guid
+@reportId = replace-with-a-report-guid
 
 ### Get current user capabilities (admin flag)
 GET {{baseUrl}}/MovieRequests/capabilities
 X-Emby-Token: {{jellyfinToken}}
 
-### Search TMDb movies
+### Search Jellyfin first, then TMDb only when no library matches
 GET {{baseUrl}}/MovieRequests/search?query=Arrival
 X-Emby-Token: {{jellyfinToken}}
 
 ### List requests
 GET {{baseUrl}}/MovieRequests/list
+
+### List unresolved problem reports
+GET {{baseUrl}}/MovieRequests/reports
+X-Emby-Token: {{jellyfinToken}}
 
 ### Submit a request
 POST {{baseUrl}}/MovieRequests/request
@@ -20,6 +25,15 @@ X-Emby-Token: {{jellyfinToken}}
 
 {
   "tmDbId": 329865
+}
+
+### Report a problem with a request
+POST {{baseUrl}}/MovieRequests/request/{{requestId}}/report
+Content-Type: application/json
+X-Emby-Token: {{jellyfinToken}}
+
+{
+  "details": "The movie is listed with the wrong release year."
 }
 
 ### Vote for a request as the authenticated Jellyfin user
@@ -31,6 +45,10 @@ GET {{baseUrl}}/MovieRequests/{{requestId}}
 
 ### Mark a request as completed (administrator only)
 PUT {{baseUrl}}/MovieRequests/request/{{requestId}}/completed
+X-Emby-Token: {{jellyfinToken}}
+
+### Mark a problem report as resolved (administrator only)
+PUT {{baseUrl}}/MovieRequests/report/{{reportId}}/resolved
 X-Emby-Token: {{jellyfinToken}}
 
 ### Delete a request (administrator only)

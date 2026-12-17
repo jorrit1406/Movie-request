@@ -65,19 +65,31 @@ public sealed class RequestController : ControllerBase
 
     [HttpGet("search")]
     [Authorize]
-    [ProducesResponseType(typeof(IReadOnlyList<MovieSearchResultResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(MovieSearchResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status502BadGateway)]
     [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
-    public async Task<ActionResult<IReadOnlyList<MovieSearchResultResponse>>> Search(
+    public async Task<ActionResult<MovieSearchResponse>> Search(
         [FromQuery] SearchMoviesRequest request,
         CancellationToken cancellationToken)
     {
+        var libraryMovies = _libraryMovieLookup.SearchMovies(request.Query.Trim(), cancellationToken);
+        var existingMovies = libraryMovies
+            .Select(movie => new ExistingLibraryMovieResponse(movie.Title, movie.Year))
+            .ToArray();
+
+        if (existingMovies.Length > 0)
+        {
+            return Ok(new MovieSearchResponse(
+                existingMovies,
+                Array.Empty<MovieSearchResultResponse>()));
+        }
+
         try
         {
-            var results = await _tmDbService.SearchMoviesAsync(request.Query.Trim(), cancellationToken);
-            return Ok(results);
+            var suggestions = await _tmDbService.SearchMoviesAsync(request.Query.Trim(), cancellationToken);
+            return Ok(new MovieSearchResponse(existingMovies, suggestions));
         }
         catch (TMDbNotConfiguredException exception)
         {
@@ -110,6 +122,21 @@ public sealed class RequestController : ControllerBase
             .Select(request => ToResponse(request, request.VotedByCurrentUser))
             .ToArray();
         return Ok(requests);
+    }
+
+    [HttpGet("reports")]
+    [Authorize]
+    [ProducesResponseType(typeof(IReadOnlyList<MovieProblemReportResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public ActionResult<IReadOnlyList<MovieProblemReportResponse>> GetOpenProblemReports(
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var reports = _requestService.GetOpenProblemReports()
+            .Select(ToResponse)
+            .ToArray();
+        return Ok(reports);
     }
 
     [HttpGet("capabilities")]
@@ -234,6 +261,64 @@ public sealed class RequestController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = request.Id }, response);
     }
 
+    [HttpPost("request/{requestId:guid}/report")]
+    [Authorize]
+    [ProducesResponseType(typeof(MovieProblemReportResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public ActionResult<MovieProblemReportResponse> ReportProblem(
+        Guid requestId,
+        [FromBody] CreateMovieProblemReportRequest input,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var currentUser = GetCurrentUser();
+        if (currentUser is null)
+        {
+            return Unauthorized();
+        }
+
+        var request = _requestService.GetById(requestId);
+        if (request is null)
+        {
+            return NotFound();
+        }
+
+        var report = new MovieProblemReport
+        {
+            Id = Guid.NewGuid(),
+            RequestId = request.Id,
+            Title = request.Title,
+            Year = request.Year,
+            Details = input.Details.Trim(),
+            UserId = currentUser.Id,
+            Username = currentUser.Username,
+            Created = DateTimeOffset.UtcNow
+        };
+        _requestService.AddProblemReport(report);
+        return Ok(ToResponse(report));
+    }
+
+    [HttpPut("report/{reportId:guid}/resolved")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public IActionResult ResolveProblemReport(Guid reportId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (!IsAdministrator())
+        {
+            return User.Identity?.IsAuthenticated == true ? Forbid() : Unauthorized();
+        }
+
+        return _requestService.ResolveProblemReport(reportId) ? NoContent() : NotFound();
+    }
+
     [HttpPost("vote/{id:guid}")]
     [Authorize]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -323,6 +408,18 @@ public sealed class RequestController : ControllerBase
             request.Votes,
             request.IsCompleted,
             votedByCurrentUser);
+    }
+
+    private static MovieProblemReportResponse ToResponse(MovieProblemReport report)
+    {
+        return new MovieProblemReportResponse(
+            report.Id,
+            report.RequestId,
+            report.Title,
+            report.Year,
+            report.Details,
+            report.Username,
+            report.Created);
     }
 
     private bool IsAdministrator()

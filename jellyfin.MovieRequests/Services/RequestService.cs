@@ -32,6 +32,21 @@ public sealed class RequestService : IRequestService
         return _repository.HasRequestForTmDbId(tmDbId);
     }
 
+    public IReadOnlyList<MovieProblemReport> GetOpenProblemReports()
+    {
+        return _repository.GetOpenProblemReports();
+    }
+
+    public void AddProblemReport(MovieProblemReport report)
+    {
+        _repository.AddProblemReport(report);
+    }
+
+    public bool ResolveProblemReport(Guid reportId)
+    {
+        return _repository.ResolveProblemReport(reportId);
+    }
+
     public bool AddVote(Guid requestId, Guid userId, string username)
     {
         return _repository.AddVote(requestId, userId, username);

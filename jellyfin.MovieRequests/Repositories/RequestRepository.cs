@@ -138,6 +138,66 @@ public class RequestRepository
         return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture) == 1;
     }
 
+    public IReadOnlyList<MovieProblemReport> GetOpenProblemReports()
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT p.Id, p.RequestId, r.Title, r.Year, p.Details, p.UserId, p.Username, p.Created
+            FROM ProblemReports AS p
+            INNER JOIN Requests AS r ON r.Id = p.RequestId
+            WHERE p.IsResolved = 0
+            ORDER BY p.Created DESC;
+            """;
+
+        using var reader = command.ExecuteReader();
+        var reports = new List<MovieProblemReport>();
+        while (reader.Read())
+        {
+            reports.Add(new MovieProblemReport
+            {
+                Id = Guid.Parse(reader.GetString(0)),
+                RequestId = Guid.Parse(reader.GetString(1)),
+                Title = reader.GetString(2),
+                Year = reader.IsDBNull(3) ? null : reader.GetInt32(3),
+                Details = reader.GetString(4),
+                UserId = Guid.Parse(reader.GetString(5)),
+                Username = reader.GetString(6),
+                Created = DateTimeOffset.Parse(reader.GetString(7), CultureInfo.InvariantCulture, DateTimeStyles.None)
+            });
+        }
+
+        return reports;
+    }
+
+    public void AddProblemReport(MovieProblemReport report)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO ProblemReports (Id, RequestId, UserId, Username, Details, Created)
+            VALUES ($id, $requestId, $userId, $username, $details, $created);
+            """;
+        command.Parameters.AddWithValue("$id", report.Id.ToString("D"));
+        command.Parameters.AddWithValue("$requestId", report.RequestId.ToString("D"));
+        command.Parameters.AddWithValue("$userId", report.UserId.ToString("D"));
+        command.Parameters.AddWithValue("$username", report.Username);
+        command.Parameters.AddWithValue("$details", report.Details);
+        command.Parameters.AddWithValue("$created", report.Created.ToString("O", CultureInfo.InvariantCulture));
+        command.ExecuteNonQuery();
+    }
+
+    public bool ResolveProblemReport(Guid reportId)
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE ProblemReports SET IsResolved = 1 WHERE Id = $id AND IsResolved = 0;";
+        command.Parameters.AddWithValue("$id", reportId.ToString("D"));
+        return command.ExecuteNonQuery() == 1;
+    }
+
     public bool AddVote(Guid requestId, Guid userId, string username)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(username);
@@ -220,7 +280,20 @@ public class RequestRepository
                 FOREIGN KEY (RequestId) REFERENCES Requests (Id) ON DELETE CASCADE
             );
 
+            CREATE TABLE IF NOT EXISTS ProblemReports (
+                Id TEXT NOT NULL PRIMARY KEY,
+                RequestId TEXT NOT NULL,
+                UserId TEXT NOT NULL,
+                Username TEXT NOT NULL,
+                Details TEXT NOT NULL,
+                Created TEXT NOT NULL,
+                IsResolved INTEGER NOT NULL DEFAULT 0,
+                FOREIGN KEY (RequestId) REFERENCES Requests (Id) ON DELETE CASCADE
+            );
+
             CREATE INDEX IF NOT EXISTS IX_Votes_RequestId ON Votes (RequestId);
+            CREATE INDEX IF NOT EXISTS IX_ProblemReports_RequestId_IsResolved
+                ON ProblemReports (RequestId, IsResolved);
             """;
         command.ExecuteNonQuery();
 

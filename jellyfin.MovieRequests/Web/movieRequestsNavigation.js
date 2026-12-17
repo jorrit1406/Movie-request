@@ -33,8 +33,24 @@
             inset: "0",
             zIndex: "99999",
             display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "16px",
+            background: "rgba(0, 0, 0, .72)",
+            backdropFilter: "blur(4px)"
+        });
+
+        const panel = document.createElement("section");
+        Object.assign(panel.style, {
+            display: "flex",
             flexDirection: "column",
-            background: "#101218"
+            width: "min(1180px, calc(100vw - 32px))",
+            height: "min(850px, calc(100vh - 32px))",
+            overflow: "hidden",
+            border: "1px solid #343a46",
+            borderRadius: "14px",
+            background: "#101218",
+            boxShadow: "0 24px 80px rgba(0, 0, 0, .6)"
         });
 
         const header = document.createElement("header");
@@ -42,9 +58,11 @@
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            padding: "10px 16px",
-            background: "#20232c",
-            color: "#fff"
+            flex: "0 0 auto",
+            padding: "10px 14px 10px 20px",
+            borderBottom: "1px solid #343a46",
+            background: "#1b1e27",
+            color: "#f3f4f6"
         });
 
         const title = document.createElement("strong");
@@ -53,8 +71,27 @@
 
         const closeButton = document.createElement("button");
         closeButton.type = "button";
-        closeButton.textContent = "Close";
+        closeButton.textContent = "\u00d7";
         closeButton.setAttribute("aria-label", "Close Movie Requests");
+        Object.assign(closeButton.style, {
+            width: "40px",
+            height: "40px",
+            border: "0",
+            borderRadius: "8px",
+            background: "transparent",
+            color: "#c5cad3",
+            cursor: "pointer",
+            fontSize: "30px",
+            lineHeight: "1"
+        });
+        closeButton.addEventListener("mouseenter", () => {
+            closeButton.style.background = "#303541";
+            closeButton.style.color = "#fff";
+        });
+        closeButton.addEventListener("mouseleave", () => {
+            closeButton.style.background = "transparent";
+            closeButton.style.color = "#c5cad3";
+        });
         closeButton.addEventListener("click", closeDialog);
         header.append(closeButton);
 
@@ -63,12 +100,14 @@
         frame.src = `${getServerAddress()}/MovieRequests/page`;
         Object.assign(frame.style, {
             flex: "1",
+            minHeight: "0",
             width: "100%",
             border: "0",
             background: "#101218"
         });
 
-        dialog.append(header, frame);
+        panel.append(header, frame);
+        dialog.append(panel);
         dialog.addEventListener("click", event => {
             if (event.target === dialog) closeDialog();
         });

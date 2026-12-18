@@ -35,22 +35,23 @@
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            padding: "16px",
-            background: "rgba(0, 0, 0, .72)",
-            backdropFilter: "blur(4px)"
+            padding: "12px",
+            background: "rgba(0, 0, 0, .4)",
+            backdropFilter: "blur(3px)"
         });
 
         const panel = document.createElement("section");
         Object.assign(panel.style, {
             display: "flex",
             flexDirection: "column",
-            width: "min(1180px, calc(100vw - 32px))",
-            height: "min(850px, calc(100vh - 32px))",
+            width: "min(960px, calc(100vw - 24px))",
+            height: "min(740px, 78vh)",
+            maxHeight: "calc(100vh - 24px)",
             overflow: "hidden",
-            border: "1px solid #343a46",
-            borderRadius: "14px",
-            background: "#101218",
-            boxShadow: "0 24px 80px rgba(0, 0, 0, .6)"
+            border: "1px solid rgba(255, 255, 255, .12)",
+            borderRadius: "12px",
+            background: "rgba(16, 18, 24, .96)",
+            boxShadow: "0 18px 56px rgba(0, 0, 0, .45)"
         });
 
         const header = document.createElement("header");

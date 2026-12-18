@@ -8,6 +8,22 @@
     "category": "General",
     "versions": [
       {
+        "version": "2.1.1.0",
+        "changelog": "Version 2.1.1.0",
+        "targetAbi": "12.4.0",
+        "sourceUrl": "https://github.com/jorrit1406/Movie-request/releases/download/v2.1.1/request-movies_12.4_2.1.1.zip",
+        "checksum": "cc5d615f7a2d741c173d22db56e0dcb2",
+        "timestamp": "2026-12-18T08:49:14Z"
+      },
+      {
+        "version": "2.1.1.0",
+        "changelog": "Version 2.1.1.0",
+        "targetAbi": "10.11.0",
+        "sourceUrl": "https://github.com/jorrit1406/Movie-request/releases/download/v2.1.1/request-movies_10.11_2.1.1.zip",
+        "checksum": "0a0ed21b72d5947a8ea932b51a9c919f",
+        "timestamp": "2026-12-18T08:49:14Z"
+      },
+      {
         "version": "2.1.0.0",
         "changelog": "Version 2.1.0.0",
         "targetAbi": "12.4.0",

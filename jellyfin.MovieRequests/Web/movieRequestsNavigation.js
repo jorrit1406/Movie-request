@@ -31,27 +31,26 @@
         Object.assign(dialog.style, {
             position: "fixed",
             inset: "0",
-            zIndex: "99999",
+            zIndex: "999999",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
             padding: "12px",
-            background: "rgba(0, 0, 0, .4)",
-            backdropFilter: "blur(3px)"
+            background: "transparent"
         });
 
         const panel = document.createElement("section");
         Object.assign(panel.style, {
             display: "flex",
             flexDirection: "column",
-            width: "min(960px, calc(100vw - 24px))",
-            height: "min(740px, 78vh)",
-            maxHeight: "calc(100vh - 24px)",
+            width: "min(880px, 94vw)",
+            height: "min(680px, 86vh)",
+            maxHeight: "90vh",
             overflow: "hidden",
-            border: "1px solid rgba(255, 255, 255, .12)",
-            borderRadius: "12px",
-            background: "rgba(16, 18, 24, .96)",
-            boxShadow: "0 18px 56px rgba(0, 0, 0, .45)"
+            border: "1px solid rgba(255, 255, 255, .1)",
+            borderRadius: "16px",
+            background: "rgb(24, 24, 24)",
+            boxShadow: "0 10px 30px rgba(0, 0, 0, .7)"
         });
 
         const header = document.createElement("header");

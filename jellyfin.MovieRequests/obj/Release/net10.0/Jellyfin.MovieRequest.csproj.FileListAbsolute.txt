@@ -1,0 +1,11 @@
+D:\Github\Server\request\Movie-request\jellyfin.MovieRequests\bin\Release\net10.0\Jellyfin.MovieRequests.deps.json
+D:\Github\Server\request\Movie-request\jellyfin.MovieRequests\bin\Release\net10.0\Jellyfin.MovieRequests.dll
+D:\Github\Server\request\Movie-request\jellyfin.MovieRequests\bin\Release\net10.0\Jellyfin.MovieRequests.pdb
+D:\Github\Server\request\Movie-request\jellyfin.MovieRequests\obj\Release\net10.0\Jellyfin.MovieRequest.csproj.AssemblyReference.cache
+D:\Github\Server\request\Movie-request\jellyfin.MovieRequests\obj\Release\net10.0\Jellyfin.MovieRequest.GeneratedMSBuildEditorConfig.editorconfig
+D:\Github\Server\request\Movie-request\jellyfin.MovieRequests\obj\Release\net10.0\Jellyfin.MovieRequest.csproj.CoreCompileInputs.cache
+D:\Github\Server\request\Movie-request\jellyfin.MovieRequests\obj\Release\net10.0\Jellyfin.MovieRequest.sourcelink.json
+D:\Github\Server\request\Movie-request\jellyfin.MovieRequests\obj\Release\net10.0\Jellyfin.MovieRequests.dll
+D:\Github\Server\request\Movie-request\jellyfin.MovieRequests\obj\Release\net10.0\refint\Jellyfin.MovieRequests.dll
+D:\Github\Server\request\Movie-request\jellyfin.MovieRequests\obj\Release\net10.0\Jellyfin.MovieRequests.pdb
+D:\Github\Server\request\Movie-request\jellyfin.MovieRequests\obj\Release\net10.0\ref\Jellyfin.MovieRequests.dll

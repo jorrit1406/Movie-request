@@ -250,22 +250,56 @@
         card.append(info);
 
         const actions = element("div", "request-actions");
-        actions.append(element("span", "vote-count", `${request.votes} ${request.votes === 1 ? "vote" : "votes"}`));
-        const vote = element("button", "button button-primary", request.votedByCurrentUser ? "Voted" : "Vote");
-        vote.type = "button";
-        vote.disabled = request.votedByCurrentUser || request.isCompleted;
-        vote.setAttribute("aria-label", `Vote for ${request.title}`);
-        vote.addEventListener("click", async () => {
-            vote.disabled = true;
+        const like = element(
+            "button",
+            `button button-reaction button-like${request.votedByCurrentUser ? " is-selected" : ""}`,
+            `${request.votedByCurrentUser ? "Liked" : "Like"} · ${request.votes}`);
+        like.type = "button";
+        like.disabled = request.isCompleted;
+        like.setAttribute("aria-pressed", String(request.votedByCurrentUser));
+        like.setAttribute("aria-label", `Like ${request.title}, ${request.votes} likes`);
+
+        const dislike = element(
+            "button",
+            `button button-reaction button-dislike${request.dislikedByCurrentUser ? " is-selected" : ""}`,
+            `${request.dislikedByCurrentUser ? "Disliked" : "Dislike"} · ${request.dislikes}`);
+        dislike.type = "button";
+        dislike.disabled = request.isCompleted;
+        dislike.setAttribute("aria-pressed", String(request.dislikedByCurrentUser));
+        dislike.setAttribute("aria-label", `Dislike ${request.title}, ${request.dislikes} dislikes`);
+        const setReactionDisabled = disabled => {
+            like.disabled = disabled || request.isCompleted;
+            dislike.disabled = disabled || request.isCompleted;
+        };
+        like.addEventListener("click", async () => {
+            setReactionDisabled(true);
             try {
-                await api(`/vote/${encodeURIComponent(request.id)}`, { method: "POST" });
+                const method = request.votedByCurrentUser ? "DELETE" : "POST";
+                await api(`/vote/${encodeURIComponent(request.id)}`, { method });
                 await loadRequests();
             } catch (error) {
                 showMessage(listMessage, error.message, true);
-                vote.disabled = false;
+            } finally {
+                if (card.isConnected) setReactionDisabled(false);
             }
         });
-        actions.append(vote);
+        dislike.addEventListener("click", async () => {
+            setReactionDisabled(true);
+            try {
+                if (request.dislikedByCurrentUser) {
+                    await api(`/vote/${encodeURIComponent(request.id)}`, { method: "DELETE" });
+                } else {
+                    await api(`/dislike/${encodeURIComponent(request.id)}`, { method: "POST" });
+                }
+                await loadRequests();
+            } catch (error) {
+                showMessage(listMessage, error.message, true);
+            } finally {
+                if (card.isConnected) setReactionDisabled(false);
+            }
+        });
+        actions.append(like);
+        actions.append(dislike);
 
         if (allowReport) {
             const report = element("button", "button button-secondary", "Report problem");

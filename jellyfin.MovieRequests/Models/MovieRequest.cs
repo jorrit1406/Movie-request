@@ -22,7 +22,11 @@ public class MovieRequest
 
     public int Votes { get; set; }
 
+    public int Dislikes { get; set; }
+
     public bool IsCompleted { get; set; }
 
     public bool VotedByCurrentUser { get; set; }
+
+    public bool DislikedByCurrentUser { get; set; }
 }

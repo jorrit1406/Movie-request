@@ -12,5 +12,7 @@ public sealed record MovieRequestResponse(
     string? Username,
     DateTimeOffset Created,
     int Votes,
+    int Dislikes,
     bool IsCompleted,
-    bool VotedByCurrentUser);
+    bool VotedByCurrentUser,
+    bool DislikedByCurrentUser);

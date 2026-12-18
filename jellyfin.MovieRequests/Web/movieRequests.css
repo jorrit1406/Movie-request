@@ -80,6 +80,10 @@ h2 { margin-bottom: 18px; font-size: 1.35rem; letter-spacing: -.02em; }
 .problem-heading .problem-report-meta { flex-shrink: 0; text-align: right; }
 .problem-card .problem-report-actions { border-top: 1px solid #343a46; padding-top: 12px; }
 .vote-count { color: #d7dbe3; font-size: .88rem; font-weight: 700; white-space: nowrap; }
+.button-reaction { border-color: #444b59; background: #282c36; }
+.button-reaction:hover:not(:disabled) { background: #363b47; }
+.button-like.is-selected { border-color: #00a4dc; background: rgba(0, 164, 220, .2); color: #8cdef6; }
+.button-dislike.is-selected { border-color: #a64b55; background: rgba(166, 75, 85, .2); color: #ffb2b2; }
 .badge { display: inline-flex; align-items: center; padding: 5px 9px; border-radius: 99px; background: #244e3d; color: #9af0c0; font-size: .75rem; font-weight: 700; }
 .button { min-height: 38px; padding: 8px 13px; border: 1px solid transparent; border-radius: 7px; cursor: pointer; font-size: .88rem; font-weight: 650; transition: background .15s, border-color .15s, opacity .15s; }
 .button:disabled { cursor: not-allowed; opacity: .55; }

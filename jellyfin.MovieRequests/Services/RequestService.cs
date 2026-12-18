@@ -47,9 +47,9 @@ public sealed class RequestService : IRequestService
         return _repository.ResolveProblemReport(reportId);
     }
 
-    public bool AddVote(Guid requestId, Guid userId, string username)
+    public bool SetVote(Guid requestId, Guid userId, string username, bool isDislike)
     {
-        return _repository.AddVote(requestId, userId, username);
+        return _repository.SetVote(requestId, userId, username, isDislike);
     }
 
     public bool RemoveVote(Guid requestId, Guid userId)

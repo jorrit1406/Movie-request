@@ -18,7 +18,7 @@ public interface IRequestService
 
     bool ResolveProblemReport(Guid reportId);
 
-    bool AddVote(Guid requestId, Guid userId, string username);
+    bool SetVote(Guid requestId, Guid userId, string username, bool isDislike);
 
     bool RemoveVote(Guid requestId, Guid userId);
 

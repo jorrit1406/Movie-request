@@ -327,6 +327,28 @@ public sealed class RequestController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public IActionResult Vote(Guid id, CancellationToken cancellationToken)
     {
+        return SetVote(id, isDislike: false, cancellationToken);
+    }
+
+    [HttpPost("dislike/{id:guid}")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public IActionResult Dislike(Guid id, CancellationToken cancellationToken)
+    {
+        return SetVote(id, isDislike: true, cancellationToken);
+    }
+
+    [HttpDelete("vote/{id:guid}")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public IActionResult RemoveVote(Guid id, CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
 
         var currentUser = GetCurrentUser();
@@ -343,21 +365,16 @@ public sealed class RequestController : ControllerBase
 
         if (request.IsCompleted)
         {
-            return Conflict(new ProblemDetails
-            {
-                Status = StatusCodes.Status409Conflict,
-                Title = "Request completed",
-                Detail = "Voting is closed for completed requests."
-            });
+            return VotingClosed();
         }
 
-        return _requestService.AddVote(id, currentUser.Id, currentUser.Username)
+        return _requestService.RemoveVote(id, currentUser.Id)
             ? NoContent()
             : Conflict(new ProblemDetails
             {
                 Status = StatusCodes.Status409Conflict,
-                Title = "Already voted",
-                Detail = "This user has already voted for this request."
+                Title = "No vote to remove",
+                Detail = "This user has not voted for this request."
             });
     }
 
@@ -406,8 +423,51 @@ public sealed class RequestController : ControllerBase
             request.Username,
             request.Created,
             request.Votes,
+            request.Dislikes,
             request.IsCompleted,
-            votedByCurrentUser);
+            votedByCurrentUser || request.VotedByCurrentUser,
+            request.DislikedByCurrentUser);
+    }
+
+    private IActionResult SetVote(Guid id, bool isDislike, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var currentUser = GetCurrentUser();
+        if (currentUser is null)
+        {
+            return Unauthorized();
+        }
+
+        var request = _requestService.GetById(id);
+        if (request is null)
+        {
+            return NotFound();
+        }
+
+        if (request.IsCompleted)
+        {
+            return VotingClosed();
+        }
+
+        return _requestService.SetVote(id, currentUser.Id, currentUser.Username, isDislike)
+            ? NoContent()
+            : Conflict(new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Reaction already selected",
+                Detail = "This user has already selected this reaction."
+            });
+    }
+
+    private static IActionResult VotingClosed()
+    {
+        return new ConflictObjectResult(new ProblemDetails
+        {
+            Status = StatusCodes.Status409Conflict,
+            Title = "Request completed",
+            Detail = "Voting is closed for completed requests."
+        });
     }
 
     private static MovieProblemReportResponse ToResponse(MovieProblemReport report)
@@ -436,6 +496,8 @@ public sealed class RequestController : ControllerBase
     private IActionResult GetWebResource(string resourceName, string contentType)
     {
         var stream = typeof(Plugin).Assembly.GetManifestResourceStream(resourceName);
+        Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
+        Response.Headers["Pragma"] = "no-cache";
         return stream is null ? NotFound() : File(stream, contentType);
     }
 

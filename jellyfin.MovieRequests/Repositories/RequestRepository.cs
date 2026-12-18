@@ -33,15 +33,26 @@ public class RequestRepository
         using var command = connection.CreateCommand();
         command.CommandText = """
             SELECT r.Id, r.TMDbId, r.Title, r.Year, r.PosterUrl, r.RequestedBy, r.UserId, r.Username,
-                   r.Created, COUNT(v.UserId) AS VoteCount, r.IsCompleted,
+                   r.Created,
+                   COUNT(CASE WHEN v.VoteType = 1 THEN 1 END) AS VoteCount,
+                   COUNT(CASE WHEN v.VoteType = -1 THEN 1 END) AS DislikeCount,
+                   r.IsCompleted,
                    EXISTS (
                        SELECT 1 FROM Votes AS ownVote
-                       WHERE ownVote.RequestId = r.Id AND ownVote.UserId = $currentUserId
-                   ) AS VotedByCurrentUser
+                       WHERE ownVote.RequestId = r.Id
+                           AND ownVote.UserId = $currentUserId
+                           AND ownVote.VoteType = 1
+                   ) AS VotedByCurrentUser,
+                   EXISTS (
+                       SELECT 1 FROM Votes AS ownVote
+                       WHERE ownVote.RequestId = r.Id
+                           AND ownVote.UserId = $currentUserId
+                           AND ownVote.VoteType = -1
+                   ) AS DislikedByCurrentUser
             FROM Requests AS r
             LEFT JOIN Votes AS v ON v.RequestId = r.Id
             GROUP BY r.Id
-            ORDER BY VoteCount DESC, r.Created DESC;
+            ORDER BY (VoteCount - DislikeCount) DESC, VoteCount DESC, r.Created DESC;
             """;
         command.Parameters.AddWithValue(
             "$currentUserId",
@@ -63,8 +74,10 @@ public class RequestRepository
                 Username = reader.IsDBNull(7) ? null : reader.GetString(7),
                 Created = DateTimeOffset.Parse(reader.GetString(8), CultureInfo.InvariantCulture, DateTimeStyles.None),
                 Votes = reader.GetInt32(9),
-                IsCompleted = reader.GetBoolean(10),
-                VotedByCurrentUser = reader.GetBoolean(11)
+                Dislikes = reader.GetInt32(10),
+                IsCompleted = reader.GetBoolean(11),
+                VotedByCurrentUser = reader.GetBoolean(12),
+                DislikedByCurrentUser = reader.GetBoolean(13)
             });
         }
 
@@ -77,7 +90,10 @@ public class RequestRepository
         using var command = connection.CreateCommand();
         command.CommandText = """
             SELECT r.Id, r.TMDbId, r.Title, r.Year, r.PosterUrl, r.RequestedBy, r.UserId, r.Username,
-                   r.Created, COUNT(v.UserId) AS VoteCount, r.IsCompleted
+                   r.Created,
+                   COUNT(CASE WHEN v.VoteType = 1 THEN 1 END) AS VoteCount,
+                   COUNT(CASE WHEN v.VoteType = -1 THEN 1 END) AS DislikeCount,
+                   r.IsCompleted
             FROM Requests AS r
             LEFT JOIN Votes AS v ON v.RequestId = r.Id
             WHERE r.Id = $id
@@ -103,7 +119,8 @@ public class RequestRepository
             Username = reader.IsDBNull(7) ? null : reader.GetString(7),
             Created = DateTimeOffset.Parse(reader.GetString(8), CultureInfo.InvariantCulture, DateTimeStyles.None),
             Votes = reader.GetInt32(9),
-            IsCompleted = reader.GetBoolean(10)
+            Dislikes = reader.GetInt32(10),
+            IsCompleted = reader.GetBoolean(11)
         };
     }
 
@@ -198,19 +215,24 @@ public class RequestRepository
         return command.ExecuteNonQuery() == 1;
     }
 
-    public bool AddVote(Guid requestId, Guid userId, string username)
+    public bool SetVote(Guid requestId, Guid userId, string username, bool isDislike)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(username);
 
         using var connection = OpenConnection();
         using var command = connection.CreateCommand();
         command.CommandText = """
-            INSERT OR IGNORE INTO Votes (RequestId, UserId, Username)
-            VALUES ($requestId, $userId, $username);
+            INSERT INTO Votes (RequestId, UserId, Username, VoteType)
+            VALUES ($requestId, $userId, $username, $voteType)
+            ON CONFLICT (RequestId, UserId) DO UPDATE SET
+                Username = excluded.Username,
+                VoteType = excluded.VoteType
+            WHERE Votes.VoteType <> excluded.VoteType;
             """;
         command.Parameters.AddWithValue("$requestId", requestId.ToString("D"));
         command.Parameters.AddWithValue("$userId", userId.ToString("D"));
         command.Parameters.AddWithValue("$username", username);
+        command.Parameters.AddWithValue("$voteType", isDislike ? -1 : 1);
         return command.ExecuteNonQuery() == 1;
     }
 
@@ -276,6 +298,7 @@ public class RequestRepository
                 UserId TEXT NOT NULL,
                 Username TEXT NULL,
                 Created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                VoteType INTEGER NOT NULL DEFAULT 1,
                 PRIMARY KEY (RequestId, UserId),
                 FOREIGN KEY (RequestId) REFERENCES Requests (Id) ON DELETE CASCADE
             );
@@ -303,6 +326,7 @@ public class RequestRepository
         EnsureColumnExists(connection, "Requests", "PosterUrl", "TEXT NULL");
         EnsureColumnExists(connection, "Requests", "IsCompleted", "INTEGER NOT NULL DEFAULT 0");
         EnsureColumnExists(connection, "Votes", "Username", "TEXT NULL");
+        EnsureColumnExists(connection, "Votes", "VoteType", "INTEGER NOT NULL DEFAULT 1");
     }
 
     private static void EnsureColumnExists(

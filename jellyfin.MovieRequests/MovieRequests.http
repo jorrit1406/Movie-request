@@ -40,6 +40,14 @@ X-Emby-Token: {{jellyfinToken}}
 POST {{baseUrl}}/MovieRequests/vote/{{requestId}}
 X-Emby-Token: {{jellyfinToken}}
 
+### Dislike a request (switches the user's reaction to dislike)
+POST {{baseUrl}}/MovieRequests/dislike/{{requestId}}
+X-Emby-Token: {{jellyfinToken}}
+
+### Remove the current like or dislike
+DELETE {{baseUrl}}/MovieRequests/vote/{{requestId}}
+X-Emby-Token: {{jellyfinToken}}
+
 ### Retrieve a single request (used by the create response Location)
 GET {{baseUrl}}/MovieRequests/{{requestId}}
 
